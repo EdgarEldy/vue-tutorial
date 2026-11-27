@@ -66,10 +66,14 @@ describe('Axios authentication clients', () => {
     expect(publicAuthorization).toBeNull()
   })
 
-  it('uses the in-memory session when storage writes and removal fail', async () => {
+  it('uses the in-memory session when persistent storage writes and removal fail', async () => {
     const store = useAuthStore()
     const replacement = createToken('replacement')
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (this === window.localStorage) throw new Error('blocked')
+      setItem.call(this, key, value)
+    })
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked') })
 
     store.setToken(replacement)
