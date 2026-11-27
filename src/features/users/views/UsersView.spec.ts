@@ -70,6 +70,19 @@ describe('UsersView', () => {
     expect(lockCalls).toBe(0)
   })
 
+  it('requests the next server page when table pagination changes', async () => {
+    const pages: string[] = []
+    server.use(http.get('*/api/v1/users', ({ request }) => {
+      const current = new URL(request.url).searchParams.get('page') ?? ''
+      pages.push(current)
+      return HttpResponse.json({ success: true, data: { ...page([user]), page: Number(current), totalElements: 21, totalPages: 3 } })
+    }))
+    const view = setup()
+    await view.findByText('Alex Lee')
+    await fireEvent.click(view.getByRole('button', { name: /next page/i }))
+    await waitFor(() => expect(pages).toContain('1'))
+  })
+
   it('hides admin actions for a non-admin session', async () => {
     const view = setup([])
     await waitFor(() => expect(view.queryByRole('button', { name: 'User actions' })).toBeNull())
