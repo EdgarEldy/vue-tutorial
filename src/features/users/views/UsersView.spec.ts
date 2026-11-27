@@ -51,6 +51,7 @@ describe('UsersView', () => {
     }))
     const view = setup()
     await view.findByText('Unable to load users.')
+    expect(view.queryByText('No users found.')).toBeNull()
     await fireEvent.click(view.getByRole('button', { name: /retry/i }))
     await view.findByText('Alex Lee')
   })
@@ -72,15 +73,43 @@ describe('UsersView', () => {
 
   it('requests the next server page when table pagination changes', async () => {
     const pages: string[] = []
-    server.use(http.get('*/api/v1/users', ({ request }) => {
+    let release: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    server.use(http.get('*/api/v1/users', async ({ request }) => {
       const current = new URL(request.url).searchParams.get('page') ?? ''
       pages.push(current)
-      return HttpResponse.json({ success: true, data: { ...page([user]), page: Number(current), totalElements: 21, totalPages: 3 } })
+      if (current === '1') await pending
+      const row = current === '1' ? { ...user, id: 13, first_name: 'Bea' } : user
+      return HttpResponse.json({ success: true, data: { ...page([row]), page: Number(current), totalElements: 21, totalPages: 3 } })
     }))
     const view = setup()
     await view.findByText('Alex Lee')
     await fireEvent.click(view.getByRole('button', { name: /next page/i }))
     await waitFor(() => expect(pages).toContain('1'))
+    expect(view.getByText('21 users total')).toBeTruthy()
+    release?.()
+    await view.findByText('Bea Lee')
+    expect(view.queryByText('Alex Lee')).toBeNull()
+    expect(view.container.textContent).toMatch(/11\s*[-–]\s*20\s+of\s+21/)
+  })
+
+  it('explains a profile failure and retries while keeping self-lock disabled', async () => {
+    let calls = 0
+    server.use(
+      http.get('*/api/v1/users', () => HttpResponse.json({ success: true, data: page([user]) })),
+      http.get('*/api/v1/auth/me', () => {
+        calls++
+        return calls === 1 ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json({ success: true, data: user })
+      }),
+    )
+    const view = setup()
+    await view.findByText('Locking is disabled until your account can be verified.')
+    await fireEvent.click(view.getByRole('button', { name: 'User actions' }))
+    const lock = await screen.findByText('Lock')
+    expect(lock.closest('.v-list-item')?.classList.contains('v-list-item--disabled')).toBe(true)
+    await fireEvent.click(view.getByRole('button', { name: /retry/i }))
+    await waitFor(() => expect(view.queryByText('Locking is disabled until your account can be verified.')).toBeNull())
+    expect(lock.closest('.v-list-item')?.classList.contains('v-list-item--disabled')).toBe(true)
   })
 
   it('hides admin actions for a non-admin session', async () => {
