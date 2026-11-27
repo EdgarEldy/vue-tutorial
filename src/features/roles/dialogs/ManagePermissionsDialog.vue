@@ -20,14 +20,14 @@ const selected = ref<number[]>([])
 const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 
-// Preserve the opening snapshot even if a background list refetch changes the prop.
-watch(() => props.modelValue, open => {
+// An immediate watcher handles an initially open dialog without resetting on list refetch.
+watch(() => [props.modelValue, props.role?.id] as const, ([open]) => {
   if (!open) return
   initial.value = props.role?.permissions.map(permission => permission.id) ?? []
   selected.value = [...initial.value]
   message.value = ''
   errorKind.value = null
-})
+}, { immediate: true })
 
 const diff = computed(() => {
   const before = new Set(initial.value)
