@@ -64,3 +64,9 @@ export interface UserResponse {
   account_locked: boolean
   roles: RoleResponse[]
 }
+
+/** Editable account fields accepted by the user update endpoint. */
+export interface UpdateProfileRequest {
+  username?: string
+  email?: string
+}
