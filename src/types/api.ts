@@ -50,6 +50,10 @@ export type AppErrorKind =
  * Provides a single error shape so UI layers can branch on a stable semantic kind.
  */
 export class AppError extends Error {
+  readonly kind: AppErrorKind
+  readonly status: number
+  readonly fieldErrors?: Record<string, string>
+
   /**
    * Builds a normalized error while preserving the original cause for diagnostics.
    * @param kind - The semantic error category from the API contract.
@@ -60,13 +64,16 @@ export class AppError extends Error {
    * @returns A normalized application error instance.
    */
   constructor(
-    public readonly kind: AppErrorKind,
-    public readonly status: number,
+    kind: AppErrorKind,
+    status: number,
     message: string,
-    public readonly fieldErrors?: Record<string, string>,
+    fieldErrors?: Record<string, string>,
     cause?: unknown,
   ) {
     super(message, { cause })
+    this.kind = kind
+    this.status = status
+    this.fieldErrors = fieldErrors
     this.name = 'AppError'
   }
 }
