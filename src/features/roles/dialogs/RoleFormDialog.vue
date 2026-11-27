@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { AppError } from '@/types/api'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { useCreateRoleMutation, useUpdateRoleMutation } from '../composables/useRoleMutations'
+import { useRoles } from '../composables/useRoles'
 import type { RoleResponse } from '../types'
 
 /** A null role creates a new entry; an existing role selects edit mode. */
@@ -19,6 +20,8 @@ const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 const create = useCreateRoleMutation()
 const update = useUpdateRoleMutation()
+const roleParams = ref({ page: 0, size: 1000 })
+const { refetch: refetchRoles } = useRoles(roleParams)
 const { show } = useSnackbar()
 const rules = [(value: string) => schema.shape.role_name.safeParse(value).success || 'Role name is required']
 
@@ -54,6 +57,30 @@ async function submit(): Promise<void> {
         show('Accès interdit', 'error')
         return
       }
+
+      /**
+       * Reloads the role list after a conflict because no role detail endpoint is documented.
+       * @returns A promise that settles after the reload request.
+       */
+      async function reload(): Promise<void> {
+        const roleId = props.role?.id
+        if (roleId === undefined) {
+          message.value = ''
+          errorKind.value = null
+          return
+        }
+        const { data, isSuccess } = await refetchRoles()
+        const latest = data?.content.find(role => role.id === roleId)
+        if (!isSuccess || !latest || props.role?.id !== roleId) {
+          message.value = 'Unable to reload the role. Please try again.'
+          return
+        }
+        values.role_name = latest.role_name
+        fieldErrors.value = {}
+        message.value = ''
+        errorKind.value = null
+        form.value?.resetValidation()
+      }
       if (error.kind === 'UNAUTHENTICATED') return
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
@@ -70,7 +97,7 @@ async function submit(): Promise<void> {
       <v-card-text>
         <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
           {{ message }}
-          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="emit('update:modelValue', false)">Reload</v-btn>
+          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="reload">Reload</v-btn>
         </v-alert>
         <v-form id="role-form" ref="form" @submit.prevent="submit">
           <v-text-field v-model="values.role_name" label="Role name" variant="outlined" class="full-width" :rules="rules" :error-messages="fieldErrors.role_name" />
