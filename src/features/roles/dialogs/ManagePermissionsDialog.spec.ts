@@ -99,4 +99,49 @@ describe('ManagePermissionsDialog', () => {
     expect((screen.getByLabelText('RESOURCE_3:READ') as HTMLInputElement).checked).toBe(true)
     expect((screen.getByLabelText('RESOURCE_1:READ') as HTMLInputElement).checked).toBe(true)
   })
+
+  it('uses the refreshed role instead of stale row permissions', async () => {
+    server.use(http.get('*/api/v1/roles', () => HttpResponse.json({
+      success: true, data: page([{ ...role, permissions: [permissions[2]] }]),
+    })))
+    await setup()
+    expect((screen.getByLabelText('RESOURCE_1:READ') as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText('RESOURCE_3:READ') as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByRole('dialog', { name: /Manage Permissions — ADMIN/ })).toBeTruthy()
+  })
+
+  it('does not close a reopened dialog when an older save succeeds', async () => {
+    let release: (() => void) | undefined
+    let started: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const sent = new Promise<void>(resolve => { started = resolve })
+    server.use(http.patch('*/api/v1/roles/12/permissions', async () => {
+      started?.()
+      await pending
+      return HttpResponse.json({ success: true, data: role })
+    }))
+    const view = await setup()
+    await fireEvent.click(screen.getByLabelText('RESOURCE_3:READ'))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await sent
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+    await screen.findByLabelText('RESOURCE_1:READ')
+    const save = screen.getByRole('button', { name: 'Save' })
+    release?.()
+    await waitFor(() => expect(save.classList.contains('v-btn--loading')).toBe(false))
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect(screen.getByRole('dialog', { name: /Manage Permissions/ })).toBeTruthy()
+  })
+
+  it('closes the editor when a fresh complete role list no longer contains the role', async () => {
+    server.use(http.get('*/api/v1/roles', () => HttpResponse.json({ success: true, data: page([]) })))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useAuthStore().setToken(token)
+    const view = render(ManagePermissionsDialog, { props: { role, modelValue: true }, global: { plugins: [
+      pinia, [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }], createVuetify({ components }),
+    ] } })
+    await waitFor(() => expect(view.emitted('update:modelValue')).toContainEqual([false]))
+  })
 })
