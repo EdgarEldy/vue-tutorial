@@ -8,6 +8,8 @@ import { useAuthStore } from '@/stores/auth'
  */
 export const authenticated: NavigationGuard = (to) => {
   const authStore = useAuthStore()
+  // Router navigation starts before App.vue mounts, so restore storage once before the first auth check.
+  if (authStore.token === null) authStore.restoreSession()
   if (authStore.isAuthenticated) return true
 
   return {
