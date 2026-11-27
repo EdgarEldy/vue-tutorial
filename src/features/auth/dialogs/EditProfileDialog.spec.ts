@@ -6,6 +6,7 @@ import { components, createVuetify } from 'vuetify/dist/vuetify.js'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { useAuthStore } from '@/stores/auth'
+import { useSnackbar } from '@/composables/useSnackbar'
 import EditProfileDialog from './EditProfileDialog.vue'
 
 const server = setupServer()
@@ -112,5 +113,16 @@ describe('EditProfileDialog', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
     expect(view.emitted('reload')).toHaveLength(1)
     expect(view.emitted('update:modelValue')).toContainEqual([false])
+  })
+
+  it('closes, notifies and reloads when the profile no longer exists', async () => {
+    server.use(http.put('*/api/v1/users/12', () => HttpResponse.json({ detail: 'Missing' }, { status: 404 })))
+    const view = await setup()
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(view.emitted('update:modelValue')).toContainEqual([false]))
+    expect(view.emitted('reload')).toHaveLength(1)
+    expect(useSnackbar().message.value).toBe('Profile not found.')
+    expect(useSnackbar().visible.value).toBe(true)
   })
 })
