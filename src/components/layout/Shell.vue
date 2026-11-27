@@ -227,6 +227,9 @@ async function signOut(): Promise<void> {
 
     <v-main class="shell-main">
       <div v-if="route.path === '/'" class="dashboard-content">
+        <v-alert type="info" variant="tonal" class="mb-4">
+          Demo data: the figures and orders below are examples, not live store data.
+        </v-alert>
         <section class="metrics-grid" aria-label="Store overview">
           <v-card
             v-for="metric in dashboardMetrics"
