@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from './auth'
 
@@ -21,6 +21,11 @@ describe('auth store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     window.localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('decodes and persists a valid token when setting the session', () => {
@@ -53,6 +58,22 @@ describe('auth store', () => {
     store.setToken(createToken(Math.floor(Date.now() / 1000) - 1))
 
     expect(store.isAuthenticated).toBe(false)
+    expect(store.token).toBeNull()
+  })
+
+  it('invalidates an already-read session and its claims when the token expires', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    const store = useAuthStore()
+    store.setToken(createToken(Math.floor(Date.now() / 1000) + 2))
+    expect(store.isAuthenticated).toBe(true)
+    expect(store.hasRole('ADMIN')).toBe(true)
+
+    vi.advanceTimersByTime(2000)
+
+    expect(store.isAuthenticated).toBe(false)
+    expect(store.hasRole('ADMIN')).toBe(false)
+    expect(store.hasPermission('PRODUCT:READ')).toBe(false)
     expect(store.token).toBeNull()
   })
 
