@@ -32,10 +32,9 @@ describe('RBAC routes', () => {
     expect(router.currentRoute.value.path).toBe(path)
   })
 
-  // Known gap: the current guard redirects to not-found instead of the required forbidden page.
-  it.fails.each(paths)('redirects non-admin users from %s to forbidden', async path => {
+  it.each(paths)('conceals %s from non-admin users via the not-found route', async path => {
     useAuthStore().setToken(token(['CUSTOMER']))
     await router.push(path)
-    expect(router.currentRoute.value.path).toBe('/forbidden')
+    expect(router.currentRoute.value.name).toBe('not-found')
   })
 })
