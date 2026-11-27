@@ -42,6 +42,9 @@ async function submit(): Promise<void> {
       fieldErrors.value = error.fieldErrors ?? {}
       errorMessage.value = error.message
     } else errorMessage.value = 'Unable to reset your password. Please try again.'
+  } finally {
+    // Drop the reset token and passwords from mutation state when the request settles.
+    mutation.reset()
   }
 }
 </script>
