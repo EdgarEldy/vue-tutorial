@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, waitFor } from '@testing-library/vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { api } from '@/plugins/axios'
+import { useAuthStore } from '@/stores/auth'
+import App from './App.vue'
+
+vi.mock('@/plugins/axios', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
+
+function token(): string {
+  const payload = btoa(JSON.stringify({
+    sub: 'alex',
+    jti: 'session',
+    roles: [],
+    permissions: [],
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  }))
+  return `header.${payload}.signature`
+}
+
+describe('startup session verification', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    setActivePinia(createPinia())
+    vi.resetAllMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('verifies a restored token and clears it when verification fails', async () => {
+    const storedToken = token()
+    window.localStorage.setItem('vue-tutorial-token', storedToken)
+    vi.mocked(api.get).mockRejectedValue(new Error('unavailable'))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    render(App, { global: { stubs: ['v-app', 'RouterView'] } })
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me'))
+    await waitFor(() => expect(useAuthStore().token).toBeNull())
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+    expect(error).toHaveBeenCalled()
+  })
+
+  it('does not request verification without a stored session', () => {
+    render(App, { global: { stubs: ['v-app', 'RouterView'] } })
+
+    expect(api.get).not.toHaveBeenCalled()
+  })
+})
