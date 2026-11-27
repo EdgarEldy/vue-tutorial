@@ -45,6 +45,26 @@ describe('RegisterView', () => {
   })
   afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
 
+  it('toggles password and confirmation visibility independently', async () => {
+    const { view } = await setup()
+    const password = view.getByLabelText('Password', { exact: true })
+    const confirmation = view.getByLabelText('Confirm password', { exact: true })
+    await fireEvent.update(password, 'example')
+    await fireEvent.update(confirmation, 'example')
+    expect(password.getAttribute('type')).toBe('password')
+    expect(confirmation.getAttribute('type')).toBe('password')
+
+    await fireEvent.click(view.getByRole('button', { name: 'Show password' }))
+    expect(password.getAttribute('type')).toBe('text')
+    expect(confirmation.getAttribute('type')).toBe('password')
+    await fireEvent.click(view.getByRole('button', { name: 'Show confirm password' }))
+    expect(confirmation.getAttribute('type')).toBe('text')
+    await fireEvent.click(view.getByRole('button', { name: 'Hide password' }))
+    expect(password.getAttribute('type')).toBe('password')
+    expect(confirmation.getAttribute('type')).toBe('text')
+    expect((confirmation as HTMLInputElement).value).toBe('example')
+  })
+
   it('requires all six fields and checks password confirmation', async () => {
     const { view } = await setup()
     await fireEvent.click(view.getByRole('button', { name: 'Create account' }))
