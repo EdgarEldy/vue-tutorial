@@ -25,15 +25,15 @@ const { refetch: refetchRoles } = useRoles(roleParams)
 const { show } = useSnackbar()
 const rules = [(value: string) => schema.shape.role_name.safeParse(value).success || 'Role name is required']
 
-// Reset the draft on opening instead of mutating the role supplied by the table.
-watch(() => props.modelValue, open => {
+// An immediate watcher handles an initially open dialog; role IDs preserve drafts across cache refreshes.
+watch(() => [props.modelValue, props.role?.id] as const, ([open]) => {
   if (!open) return
   values.role_name = props.role?.role_name ?? ''
   fieldErrors.value = {}
   message.value = ''
   errorKind.value = null
   form.value?.resetValidation()
-})
+}, { immediate: true })
 
 /**
  * Validates the draft and keeps it available if the server rejects the request.
