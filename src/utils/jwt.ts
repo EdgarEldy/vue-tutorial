@@ -2,11 +2,11 @@
  * Contains only JWT claims consumed by client-side authentication and access checks.
  */
 export interface JwtClaims {
-  sub?: string
+  sub: string
   roles: string[]
   permissions: string[]
   exp: number
-  jti?: string
+  jti: string
 }
 
 /**
@@ -16,15 +16,6 @@ export interface JwtClaims {
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/**
- * Reads a string claim only when its decoded value has the expected primitive type.
- * @param value - The potential claim value.
- * @returns The string claim, or `undefined` when it is absent or invalid.
- */
-function optionalString(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined
 }
 
 /**
@@ -60,15 +51,14 @@ export function decodeJwt(token: string): JwtClaims | null {
     if (roleNames.length !== roles.length || permissionNames.length !== permissions.length) return null
 
     if (typeof parsed.exp !== 'number') return null
-    if (parsed.sub !== undefined && typeof parsed.sub !== 'string') return null
-    if (parsed.jti !== undefined && typeof parsed.jti !== 'string') return null
+    if (typeof parsed.sub !== 'string' || typeof parsed.jti !== 'string') return null
 
     return {
-      sub: optionalString(parsed.sub),
+      sub: parsed.sub,
       roles: roleNames,
       permissions: permissionNames,
       exp: parsed.exp,
-      jti: optionalString(parsed.jti),
+      jti: parsed.jti,
     }
   } catch {
     return null
