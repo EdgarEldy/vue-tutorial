@@ -6,6 +6,7 @@ import { router } from './index'
 function createToken(roles: string[]): string {
   const payload = btoa(JSON.stringify({
     sub: 'alex',
+    jti: 'session',
     roles,
     permissions: [],
     exp: Math.floor(Date.now() / 1000) + 3600,
