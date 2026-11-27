@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
+import { onMounted } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
+
+// onMounted runs in the browser after the app is installed, making localStorage restoration safe.
+onMounted(() => {
+  authStore.restoreSession()
+})
 </script>
 
 <template>
-  <HelloWorld />
+  <v-app>
+    <RouterView />
+  </v-app>
 </template>
