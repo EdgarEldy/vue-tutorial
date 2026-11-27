@@ -1,11 +1,17 @@
-import { storeToRefs } from 'pinia'
+import { storeToRefs, type StoreToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
+
+type AuthStore = ReturnType<typeof useAuthStore>
+type AuthSlice = StoreToRefs<AuthStore> & Pick<
+  AuthStore,
+  'setToken' | 'clearToken' | 'logout' | 'restoreSession' | 'hasRole' | 'hasPermission'
+>
 
 /**
  * Exposes reactive auth state alongside the store's session actions for setup components.
  * @returns Reactive token, claim and authorization values with the store's mutation methods.
  */
-export function useAuth() {
+export function useAuth(): AuthSlice {
   const authStore = useAuthStore()
   return {
     ...storeToRefs(authStore),
