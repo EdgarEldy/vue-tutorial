@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/vue'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { components, createVuetify } from 'vuetify/dist/vuetify.js'
@@ -28,6 +28,9 @@ describe('ProfileView', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), {
+      width: 1024, height: 768, offsetLeft: 0, offsetTop: 0,
+    }))
   })
   afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
 
@@ -67,5 +70,15 @@ describe('ProfileView', () => {
     server.use(http.get('*/api/v1/auth/me', () => HttpResponse.json({ detail: 'Missing' }, { status: 404 })))
     const view = setup()
     await waitFor(() => expect(view.getByText('Profile not found.')).toBeTruthy())
+  })
+
+  it('opens the editor with the loaded profile', async () => {
+    server.use(http.get('*/api/v1/auth/me', () => HttpResponse.json({ success: true, data: user })))
+    const view = setup()
+    await view.findByText('Alex Lee')
+    await fireEvent.click(view.getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    expect((within(dialog).getByLabelText('Username') as HTMLInputElement).value).toBe('alex')
+    expect((within(dialog).getByLabelText('Email') as HTMLInputElement).value).toBe('alex@example.com')
   })
 })
