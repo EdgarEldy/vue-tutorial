@@ -62,14 +62,14 @@ export const useAuthStore = defineStore('auth', () => {
    * Decodes and stores a valid access token for subsequent API calls and page reloads.
    * @param accessToken - The JWT returned by the authentication endpoint.
    * @param remember - Whether to persist the session beyond the current browser tab.
-   * @returns Nothing; invalid or expired input clears the current session.
+   * @returns Whether the requested session was accepted.
    */
-  function setToken(accessToken: string, remember = true): void {
+  function setToken(accessToken: string, remember = true): boolean {
     sessionInitialized = true
     const decodedClaims = decodeJwt(accessToken)
     if (!decodedClaims || isExpired(decodedClaims)) {
       clearToken()
-      return
+      return false
     }
 
     if (typeof window !== 'undefined') {
@@ -79,7 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
       } catch {
         storageError.value = true
         console.error('Unable to update tab session settings; the new session was not started.')
-        return
+        return false
       }
     }
 
@@ -103,6 +103,7 @@ export const useAuthStore = defineStore('auth', () => {
       if (!removePendingTokens()) failed = true
       storageError.value = failed
     }
+    return true
   }
 
   /**
