@@ -35,9 +35,23 @@ describe('LoginView', () => {
   afterAll(() => server.close())
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   })
   afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
+
+  it('reveals and hides the password without submitting the form', async () => {
+    const { view } = await setup()
+    const password = view.getByLabelText('Password')
+    await fireEvent.update(password, 'example')
+    expect(password.getAttribute('type')).toBe('password')
+
+    await fireEvent.click(view.getByRole('button', { name: 'Show password' }))
+    expect(password.getAttribute('type')).toBe('text')
+    expect((password as HTMLInputElement).value).toBe('example')
+    await fireEvent.click(view.getByRole('button', { name: 'Hide password' }))
+    expect(password.getAttribute('type')).toBe('password')
+  })
 
   it('shows a 401 inline without redirecting or losing returnUrl', async () => {
     let body: unknown
@@ -70,5 +84,23 @@ describe('LoginView', () => {
     await fireEvent.click(view.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(router.currentRoute.value.fullPath).toBe(destination))
     expect(useAuthStore().token).toBe(accessToken)
+    expect(localStorage.getItem('vue-tutorial-token')).toBe(accessToken)
+    expect(sessionStorage.getItem('vue-tutorial-token')).toBeNull()
+  })
+
+  it('stores the session only in the tab when Remember me is unchecked', async () => {
+    const accessToken = jwt()
+    server.use(http.post('*/api/v1/auth/login', () => HttpResponse.json({
+      success: true, data: { access_token: accessToken, refresh_token: 'refresh', token_type: 'Bearer', expires_in: 3600 },
+    })))
+    const { view, router } = await setup('/login')
+    await fireEvent.update(view.getByLabelText('Email'), 'alex@example.com')
+    await fireEvent.update(view.getByLabelText('Password'), 'example')
+    await fireEvent.click(view.getByLabelText('Remember me'))
+    await fireEvent.click(view.getByRole('button', { name: 'Sign in' }))
+
+    await waitFor(() => expect(router.currentRoute.value.path).toBe('/categories'))
+    expect(sessionStorage.getItem('vue-tutorial-token')).toBe(accessToken)
+    expect(localStorage.getItem('vue-tutorial-token')).toBeNull()
   })
 })
