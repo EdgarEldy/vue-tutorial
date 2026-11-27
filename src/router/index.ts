@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { authenticated, permission, role } from '@/router/guards'
 import { authRoutes, profileRoute } from '@/features/auth/auth.routes'
+import { rbacRoutes } from '@/features/rbac/rbac.routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -40,24 +41,7 @@ const routes: RouteRecordRaw[] = [
         name: 'orders',
         component: () => import('@/components/layout/NotFound.vue'),
       },
-      {
-        path: 'admin/users',
-        name: 'users',
-        component: () => import('@/components/layout/NotFound.vue'),
-        meta: { role: 'ADMIN' },
-      },
-      {
-        path: 'admin/roles',
-        name: 'roles',
-        component: () => import('@/components/layout/NotFound.vue'),
-        meta: { role: 'ADMIN' },
-      },
-      {
-        path: 'admin/permissions',
-        name: 'permissions',
-        component: () => import('@/components/layout/NotFound.vue'),
-        meta: { role: 'ADMIN' },
-      },
+      ...rbacRoutes,
     ],
   },
   {
