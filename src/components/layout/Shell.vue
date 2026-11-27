@@ -217,6 +217,12 @@ async function signOut(): Promise<void> {
         </template>
         <v-list density="compact" min-width="180">
           <v-list-item
+            v-if="authStore.isAuthenticated"
+            to="/profile"
+            prepend-icon="mdi-account-outline"
+            title="View profile"
+          />
+          <v-list-item
             prepend-icon="mdi-logout"
             title="Sign out"
             @click="signOut"
