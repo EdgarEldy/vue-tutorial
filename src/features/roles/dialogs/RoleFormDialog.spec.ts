@@ -6,6 +6,7 @@ import { components, createVuetify } from 'vuetify/dist/vuetify.js'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { useAuthStore } from '@/stores/auth'
+import { useSnackbar } from '@/composables/useSnackbar'
 import RoleFormDialog from './RoleFormDialog.vue'
 
 const server = setupServer()
@@ -69,5 +70,37 @@ describe('RoleFormDialog', () => {
     await fireEvent.update(screen.getByLabelText('Role name'), 'DRAFT')
     await view.rerender({ role: { ...role, role_name: 'UPDATED' } })
     expect((screen.getByLabelText('Role name') as HTMLInputElement).value).toBe('DRAFT')
+  })
+
+  it('ignores a previous save after the editor is reopened', async () => {
+    let release: (() => void) | undefined
+    let started: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const sent = new Promise<void>(resolve => { started = resolve })
+    server.use(http.put('*/api/v1/roles/12', async () => {
+      started?.()
+      await pending
+      return HttpResponse.json({ success: true, data: role })
+    }))
+    const view = await setup(role)
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await sent
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+    await fireEvent.update(screen.getByLabelText('Role name'), 'NEW DRAFT')
+    const save = screen.getByRole('button', { name: 'Save' })
+    release?.()
+    await waitFor(() => expect(save.classList.contains('v-btn--loading')).toBe(false))
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect((screen.getByLabelText('Role name') as HTMLInputElement).value).toBe('NEW DRAFT')
+    expect(screen.getByRole('dialog', { name: 'Edit Role' })).toBeTruthy()
+  })
+
+  it('closes and reports a missing role', async () => {
+    server.use(http.put('*/api/v1/roles/12', () => HttpResponse.json({ detail: 'Not found' }, { status: 404 })))
+    const view = await setup(role)
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(view.emitted('update:modelValue')).toContainEqual([false]))
+    expect(useSnackbar().message.value).toBe('Role no longer exists.')
   })
 })
