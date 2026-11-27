@@ -149,6 +149,12 @@ describe('authentication service', () => {
     expect(authorization).toBe(`Bearer ${sessionToken}`)
   })
 
+  it('propagates a logout server failure as an application error', async () => {
+    useAuthStore().setToken(token())
+    server.use(http.post('*/api/v1/auth/logout', () => new HttpResponse(null, { status: 500 })))
+    await expect(logout()).rejects.toMatchObject({ kind: 'SERVER', status: 500 })
+  })
+
   it('sends a public forgot-password request with only the email', async () => {
     useAuthStore().setToken(token())
     let body: unknown
@@ -161,6 +167,20 @@ describe('authentication service', () => {
     await expect(forgotPassword({ email: 'alex@example.com' })).resolves.toBeUndefined()
     expect(body).toEqual({ email: 'alex@example.com' })
     expect(authorization).toBeNull()
+  })
+
+  it('preserves invalid-email feedback from forgot-password', async () => {
+    server.use(http.post('*/api/v1/auth/forgot-password', () =>
+      HttpResponse.json({ detail: 'Invalid email', fieldErrors: { email: 'Invalid email' } }, { status: 400 })))
+    await expect(forgotPassword({ email: 'invalid' }))
+      .rejects.toMatchObject({ kind: 'VALIDATION', status: 400, fieldErrors: { email: 'Invalid email' } })
+  })
+
+  it('maps a missing current user to not found', async () => {
+    useAuthStore().setToken(token())
+    server.use(http.get('*/api/v1/auth/me', () =>
+      HttpResponse.json({ detail: 'User not found' }, { status: 404 })))
+    await expect(me()).rejects.toMatchObject({ kind: 'NOT_FOUND', status: 404, message: 'User not found' })
   })
 
   it('maps an invalid reset token to a validation error', async () => {
