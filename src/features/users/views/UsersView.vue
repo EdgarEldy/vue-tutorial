@@ -134,7 +134,8 @@ async function confirmDelete(): Promise<void> {
         </v-chip>
       </template>
       <template #item.actions="{ item }">
-        <v-menu v-role="'ADMIN'">
+        <span v-role="'ADMIN'">
+        <v-menu>
           <template #activator="{ props }">
             <v-btn v-bind="props" icon="mdi-dots-vertical" variant="text" aria-label="User actions" />
           </template>
@@ -149,6 +150,7 @@ async function confirmDelete(): Promise<void> {
             <v-list-item title="Delete" class="text-error" @click="open(item, 'delete')" />
           </v-list>
         </v-menu>
+        </span>
       </template>
       <template #no-data>No users found.</template>
     </v-data-table-server>
