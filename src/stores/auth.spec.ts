@@ -74,18 +74,24 @@ describe('auth store', () => {
     expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
   })
 
-  it('removes credentials from the other storage when changing persistence', () => {
+  it('suppresses persistent fallback when changing to a tab-scoped session', () => {
     const store = useAuthStore()
     const token = createToken()
 
     store.setToken(token, true)
     store.setToken(token, false)
-    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(token)
     expect(window.sessionStorage.getItem('vue-tutorial-token')).toBe(token)
-    store.setToken(token, true)
+    store.clearToken()
+    setActivePinia(createPinia())
+    const restored = useAuthStore()
+    restored.restoreSession()
+    expect(restored.token).toBeNull()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(token)
+    restored.setToken(token, true)
     expect(window.localStorage.getItem('vue-tutorial-token')).toBe(token)
     expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
-    store.clearToken()
+    restored.clearToken()
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
     expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
   })
@@ -93,6 +99,7 @@ describe('auth store', () => {
   it('clears the storage warning once a removal succeeds', () => {
     const store = useAuthStore()
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    store.setToken(createToken())
     const remove = vi.spyOn(Storage.prototype, 'removeItem')
     remove.mockImplementationOnce(() => { throw new Error('blocked') })
 
@@ -108,15 +115,59 @@ describe('auth store', () => {
     const store = useAuthStore()
     store.setToken(createToken(), remember)
     const post = vi.spyOn(api, 'post')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     if (success) post.mockResolvedValue({ data: null })
     else post.mockRejectedValue(new Error('offline'))
 
     await store.logout()
 
-    expect(post).toHaveBeenCalledWith('/auth/logout')
+    expect(post).toHaveBeenCalledWith('/auth/logout', undefined, { timeout: 10_000 })
     expect(store.token).toBeNull()
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
     expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
+  })
+
+  it('preserves a different persistent session when a tab-scoped session is restored and cleared', () => {
+    const persistent = createToken(Math.floor(Date.now() / 1000) + 3600)
+    const temporary = createToken(Math.floor(Date.now() / 1000) + 7200)
+    window.localStorage.setItem('vue-tutorial-token', persistent)
+    window.sessionStorage.setItem('vue-tutorial-token', temporary)
+
+    const store = useAuthStore()
+    store.restoreSession()
+    expect(store.token).toBe(temporary)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(persistent)
+    store.clearToken()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(persistent)
+    setActivePinia(createPinia())
+    useAuthStore().restoreSession()
+    expect(useAuthStore().token).toBeNull()
+  })
+
+  it('preserves a persistent session replaced by another tab before logout', () => {
+    const store = useAuthStore()
+    store.setToken(createToken())
+    const otherToken = createToken(Math.floor(Date.now() / 1000) + 7200)
+    window.localStorage.setItem('vue-tutorial-token', otherToken)
+
+    store.clearToken()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(otherToken)
+  })
+
+  it('clears immediately and does not erase a new session when logout finishes late', async () => {
+    const store = useAuthStore()
+    store.setToken(createToken())
+    let finish: (value: { data: null }) => void = () => {}
+    vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => { finish = resolve }))
+
+    const logout = store.logout()
+    expect(store.token).toBeNull()
+    const replacement = createToken(Math.floor(Date.now() / 1000) + 7200)
+    store.setToken(replacement)
+    finish({ data: null })
+    await logout
+    expect(store.token).toBe(replacement)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(replacement)
   })
 
   it('does not authenticate an expired token', () => {
