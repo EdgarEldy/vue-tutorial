@@ -28,7 +28,7 @@ const rules = {
 }
 
 // An immediate watcher covers dialogs mounted open; the ID avoids erasing edits on cache refresh.
-watch(() => [props.modelValue, props.user?.id] as const, ([open]) => {
+watch([() => props.modelValue, () => props.user?.id], ([open]) => {
   const user = props.user
   if (!open || !user) return
   values.username = user.username
