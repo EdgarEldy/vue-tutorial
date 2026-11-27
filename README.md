@@ -474,32 +474,32 @@ Test files follow the `*.spec.ts` / `*.spec.vue` convention and live next to the
 
 ### Tasks
 
-- [ ] `vite.config.ts` -- proxy `/api/v1` to `http://localhost:8080`; path alias `@`
-- [ ] `src/types/api.ts` -- `ApiResponse`, `PageResponse`, `ProblemDetail`, `AppError`
-- [ ] `src/utils/jwt.ts` -- decode JWT payload (no signature check); tests for `roles`, `permissions`, `exp`
-- [ ] `src/utils/errorMapper.ts` -- maps status codes and `ProblemDetail` to `AppError`; tests for every kind
-- [ ] `src/plugins/axios.ts` -- `api` (Bearer token interceptor) + error response interceptor + `publicApi` (no auth); tests that Bearer is added only to `api`
-- [ ] `src/plugins/vuetify.ts` -- Vuetify theme, component defaults, icons
-- [ ] `src/plugins/query.ts` -- `QueryClient` with global defaults; exports `VueQueryPlugin`
-- [ ] `src/stores/auth.ts` -- Pinia: `setToken` (decode + persist), `clearToken`, `isAuthenticated`, `isAdmin`, `hasRole`, `hasPermission`; tests for every action
-- [ ] `src/composables/useAuth.ts` -- returns the Pinia auth store slice
-- [ ] `src/composables/useHasRole.ts` -- returns `computed<boolean>` from `authStore.roles`
-- [ ] `src/composables/useHasPermission.ts` -- returns `computed<boolean>` from `authStore.permissions`
-- [ ] `src/composables/usePagination.ts` -- `page`, `size`, `sort` state; resets page on filter change
-- [ ] `src/router/guards.ts` -- `authenticated`, `role(name)`, `permission(name)` guard factories; tests for redirect and pass-through
-- [ ] `src/router/index.ts` -- `createRouter` with lazy feature routes; guards registered via `beforeEach`; route `meta` for required role / permission
-- [ ] `src/directives/role.ts` -- `v-role` custom directive; tests for DOM removal/restore
-- [ ] `src/directives/permission.ts` -- `v-permission` custom directive; tests
-- [ ] `src/directives/index.ts` -- registers both directives globally
-- [ ] `src/components/ui/LoadingSpinner.vue`
-- [ ] `src/components/ui/ErrorBanner.vue` -- error state with a retry emit
-- [ ] `src/components/ui/EmptyState.vue`
-- [ ] `src/components/ui/PageHeader.vue` -- title + optional `#actions` slot
-- [ ] `src/components/ui/ConfirmDialog.vue` -- reusable confirm via Vuetify `v-dialog`
-- [ ] `src/components/layout/Shell.vue` -- `v-navigation-drawer` + `v-app-bar` + `v-main` + `RouterView`; "Administration" section hidden via `v-role`; user menu with logout
-- [ ] `src/components/layout/NotFound.vue` -- 404 view
-- [ ] `src/App.vue` -- `RouterView` only; session restore on `onMounted`
-- [ ] `src/main.ts` -- `createApp`, Vuetify, Pinia, router, directives, `VueQueryPlugin`
+- [x] `vite.config.ts` -- proxy `/api/v1` to `http://localhost:8080`; path alias `@`
+- [x] `src/types/api.ts` -- `ApiResponse`, `PageResponse`, `ProblemDetail`, `AppError`
+- [x] `src/utils/jwt.ts` -- decode JWT payload (no signature check); tests for `roles`, `permissions`, `exp`
+- [x] `src/utils/errorMapper.ts` -- maps status codes and `ProblemDetail` to `AppError`; tests for every kind
+- [x] `src/plugins/axios.ts` -- `api` (Bearer token interceptor) + error response interceptor + `publicApi` (no auth); tests that Bearer is added only to `api`
+- [x] `src/plugins/vuetify.ts` -- Vuetify theme, component defaults, icons
+- [x] `src/plugins/query.ts` -- `QueryClient` with global defaults; exports `VueQueryPlugin`
+- [x] `src/stores/auth.ts` -- Pinia: `setToken` (decode + persist), `clearToken`, `isAuthenticated`, `isAdmin`, `hasRole`, `hasPermission`; tests for every action
+- [x] `src/composables/useAuth.ts` -- returns the Pinia auth store slice
+- [x] `src/composables/useHasRole.ts` -- returns `computed<boolean>` from `authStore.roles`
+- [x] `src/composables/useHasPermission.ts` -- returns `computed<boolean>` from `authStore.permissions`
+- [x] `src/composables/usePagination.ts` -- `page`, `size`, `sort` state; resets page on filter change
+- [x] `src/router/guards.ts` -- `authenticated`, `role(name)`, `permission(name)` guard factories; tests for redirect and pass-through
+- [x] `src/router/index.ts` -- `createRouter` with lazy feature routes; guards registered via `beforeEach`; route `meta` for required role / permission
+- [x] `src/directives/role.ts` -- `v-role` custom directive; tests for DOM removal/restore
+- [x] `src/directives/permission.ts` -- `v-permission` custom directive; tests
+- [x] `src/directives/index.ts` -- registers both directives globally
+- [x] `src/components/ui/LoadingSpinner.vue`
+- [x] `src/components/ui/ErrorBanner.vue` -- error state with a retry emit
+- [x] `src/components/ui/EmptyState.vue`
+- [x] `src/components/ui/PageHeader.vue` -- title + optional `#actions` slot
+- [x] `src/components/ui/ConfirmDialog.vue` -- reusable confirm via Vuetify `v-dialog`
+- [x] `src/components/layout/Shell.vue` -- `v-navigation-drawer` + `v-app-bar` + `v-main` + `RouterView`; "Administration" section hidden via `v-role`; user menu with logout
+- [x] `src/components/layout/NotFound.vue` -- 404 view
+- [x] `src/App.vue` -- `RouterView` only; session restore on `onMounted`
+- [x] `src/main.ts` -- `createApp`, Vuetify, Pinia, router, directives, `VueQueryPlugin`
 
 ## feature/auth
 
