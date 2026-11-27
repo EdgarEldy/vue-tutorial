@@ -34,14 +34,22 @@ describe('startup session verification', () => {
     const storedToken = token()
     window.localStorage.setItem('vue-tutorial-token', storedToken)
     vi.mocked(api.get).mockRejectedValue(new Error('unavailable'))
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    render(App, { global: { stubs: ['v-app', 'RouterView'] } })
+    const view = render(App, {
+      global: {
+        stubs: {
+          'v-app': { template: '<div><slot /></div>' },
+          'v-alert': { template: '<div><slot /></div>' },
+          RouterView: true,
+        },
+      },
+    })
 
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me'))
     await waitFor(() => expect(useAuthStore().token).toBeNull())
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
-    expect(error).toHaveBeenCalled()
+    await waitFor(() => {
+      expect(view.getByText('Unable to verify your session. Please sign in again.')).toBeTruthy()
+    })
   })
 
   it('does not request verification without a stored session', () => {
