@@ -116,6 +116,7 @@ async function confirmDelete(): Promise<void> {
       :items="data?.content ?? []"
       :items-length="data?.totalElements ?? 0"
       :loading="isLoading"
+      :items-per-page-options="[10, 25, 50, 100]"
       class="rounded-lg"
     >
       <template #item.username="{ item }">
