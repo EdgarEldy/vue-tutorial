@@ -98,7 +98,8 @@ function getErrorMessage(
   if (problem?.detail) return problem.detail
   if (problem?.title) return problem.title
   if (isRecord(payload) && typeof payload.message === 'string') return payload.message
-  if (error instanceof Error && error.message) return error.message
   if (kind === 'NETWORK') return 'Unable to connect. Please try again.'
-  return 'An unexpected server error occurred. Please try again.'
+  if (kind === 'SERVER') return 'An unexpected server error occurred. Please try again.'
+  if (error instanceof Error && error.message) return error.message
+  return 'The request could not be completed.'
 }
