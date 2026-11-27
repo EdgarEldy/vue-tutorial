@@ -69,4 +69,26 @@ describe('startup session verification', () => {
     expect(useAuthStore().token).toBe(storedToken)
     expect(window.localStorage.getItem('vue-tutorial-token')).toBe(storedToken)
   })
+
+  it('warns when stored credentials cannot be removed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const view = render(App, {
+      global: {
+        stubs: {
+          'v-app': { template: '<div><slot /></div>' },
+          'v-alert': { template: '<div><slot /></div>' },
+          RouterView: true,
+        },
+      },
+    })
+
+    useAuthStore().clearToken()
+
+    await waitFor(() => {
+      expect(view.getByText(/Old credentials may remain/)).toBeTruthy()
+    })
+  })
 })
