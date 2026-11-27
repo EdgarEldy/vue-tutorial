@@ -393,7 +393,8 @@ Each `features/<name>/` folder contains:
   `localStorage`; otherwise, store it in `sessionStorage` for the current tab. A tab-scoped
   session does not remove a persistent session shared with other tabs. New tabs can still
   restore that persistent session. Signing out suppresses persistent fallback in the current
-  tab so another account is not restored there automatically.
+  tab so another account is not restored there automatically. If the browser blocks the tab
+  state needed to prevent unsafe account restoration, a new sign-in is rejected with an error.
 - `src/utils/jwt.ts` decodes the payload (base64url -> JSON, no signature check) into
   `{ sub, roles, permissions, exp, jti }`.
 - `src/stores/auth.ts` (Pinia) exposes: `token`, `claims`, `roles`, `permissions`, `isAuthenticated`,
