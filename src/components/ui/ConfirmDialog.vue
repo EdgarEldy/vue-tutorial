@@ -37,6 +37,7 @@ const emit = defineEmits<{
 <template>
   <v-dialog
     :model-value="modelValue"
+    :persistent="loading"
     max-width="480"
     @update:model-value="emit('update:modelValue', $event)"
   >
