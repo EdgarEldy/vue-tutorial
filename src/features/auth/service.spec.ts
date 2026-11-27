@@ -19,7 +19,7 @@ function token(): string {
 }
 
 describe('authentication service', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => {
     window.localStorage.clear()
