@@ -28,8 +28,8 @@ const theme = useTheme()
 // refs make the responsive drawer and theme switch reactive to user interaction.
 const drawer = ref(true)
 const isDark = computed(() => theme.global.current.value.dark)
-const userName = computed(() => authStore.claims?.sub ?? 'Alice Martin')
-const userRole = computed(() => authStore.roles[0] ?? 'ADMIN')
+const userName = computed(() => authStore.claims?.sub ?? 'Guest')
+const userRole = computed(() => authStore.roles[0])
 const pageTitle = computed(() => {
   const segment = route.path.split('/').filter(Boolean).pop()
   return segment ? segment.charAt(0).toUpperCase() + segment.slice(1) : 'Dashboard'
@@ -120,7 +120,12 @@ async function signOut(): Promise<void> {
 
 <template>
   <v-layout class="shop-shell">
-    <v-navigation-drawer v-model="drawer" :temporary="$vuetify.display.mobile" width="264">
+    <v-navigation-drawer
+      v-model="drawer"
+      :permanent="!$vuetify.display.mobile"
+      :temporary="$vuetify.display.mobile"
+      width="248"
+    >
       <div class="brand-lockup">
         <v-avatar color="primary" rounded="lg" size="38">
           <v-icon icon="mdi-storefront-outline" color="white" />
@@ -194,11 +199,13 @@ async function signOut(): Promise<void> {
         <template #activator="{ props: menuProps }">
           <v-btn v-bind="menuProps" class="profile-button" variant="text">
             <v-avatar color="primary" size="34" class="mr-2">
-              {{ userName.charAt(0).toUpperCase() || 'A' }}
+              {{ userName.charAt(0).toUpperCase() || 'G' }}
             </v-avatar>
             <span class="profile-button__identity">
               <span class="profile-button__name">{{ userName }}</span>
-              <v-chip size="x-small" color="primary" variant="tonal">{{ userRole }}</v-chip>
+              <v-chip v-if="userRole" size="x-small" color="primary" variant="tonal">
+                {{ userRole }}
+              </v-chip>
             </span>
             <v-icon icon="mdi-chevron-down" size="18" class="ml-1" />
           </v-btn>
@@ -287,8 +294,16 @@ async function signOut(): Promise<void> {
 
 <style scoped>
 .shop-shell {
+  width: 100%;
+  min-width: 0;
   min-height: 100vh;
+  overflow-x: hidden;
   background: rgb(var(--v-theme-background));
+}
+
+:deep(.v-navigation-drawer) {
+  color: #f8fafc;
+  background: #1e1b4b;
 }
 
 .brand-lockup {
@@ -299,7 +314,7 @@ async function signOut(): Promise<void> {
 }
 
 .brand-lockup__name {
-  color: rgb(var(--v-theme-on-surface));
+  color: #f8fafc;
   font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -311,12 +326,12 @@ async function signOut(): Promise<void> {
 
 .navigation-list :deep(.v-list-item) {
   margin-bottom: 0.25rem;
-  color: rgba(var(--v-theme-on-surface), 0.74);
+  color: rgba(224, 231, 255, 0.74);
 }
 
 .navigation-list :deep(.v-list-item--active) {
-  color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.14);
+  color: #ffffff;
+  background: rgba(var(--v-theme-primary), 0.2);
 }
 
 .admin-navigation {
@@ -325,7 +340,7 @@ async function signOut(): Promise<void> {
 
 .navigation-section-label {
   padding: 0.65rem 1rem 0.45rem;
-  color: rgba(var(--v-theme-on-surface), 0.45);
+  color: rgba(199, 210, 254, 0.54);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.09em;
@@ -338,15 +353,15 @@ async function signOut(): Promise<void> {
   gap: 0.55rem;
   margin: 0.75rem 1.1rem 1.2rem;
   padding: 0.75rem;
-  border: 1px solid rgba(var(--v-theme-primary), 0.18);
+  border: 1px solid rgba(165, 180, 252, 0.2);
   border-radius: 0.75rem;
-  color: rgba(var(--v-theme-on-surface), 0.66);
+  color: rgba(224, 231, 255, 0.66);
   font-size: 0.78rem;
 }
 
 .top-bar {
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-  background: rgb(var(--v-theme-background));
+  background: rgb(var(--v-theme-surface));
 }
 
 .top-bar__title {
@@ -375,10 +390,13 @@ async function signOut(): Promise<void> {
 }
 
 .shell-main {
-  padding: 1.75rem;
+  min-width: 0;
+  padding: 2rem 3rem;
 }
 
 .dashboard-content {
+  width: 100%;
+  min-width: 0;
   max-width: 1440px;
   margin: 0 auto;
 }
@@ -477,6 +495,10 @@ async function signOut(): Promise<void> {
 }
 
 @media (max-width: 1100px) {
+  .shell-main {
+    padding: 1.75rem 3rem;
+  }
+
   .metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -501,6 +523,10 @@ async function signOut(): Promise<void> {
 }
 
 @media (max-width: 520px) {
+  .metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .profile-button__identity {
     display: none;
   }
