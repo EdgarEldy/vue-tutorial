@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
@@ -33,9 +33,11 @@ const rules = {
  * @returns A promise that settles after registration or inline error handling.
  */
 async function submit(): Promise<void> {
-  if (!(await form.value?.validate())?.valid) return
   fieldErrors.value = {}
   errorMessage.value = ''
+  // Wait for Vuetify to receive cleared server errors before validating again.
+  await nextTick()
+  if (!(await form.value?.validate())?.valid) return
   try {
     await mutation.mutateAsync({ ...values })
     await router.push({ path: '/activate-account', query: { email: values.email } })
