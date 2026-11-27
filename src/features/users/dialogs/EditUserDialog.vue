@@ -59,31 +59,32 @@ async function submit(): Promise<void> {
         return
       }
 
-      /**
-       * Replaces a conflicting draft with the latest documented user detail.
-       * @returns A promise that settles after the reload request.
-       */
-      async function reload(): Promise<void> {
-        const expectedId = userId.value
-        if (expectedId === null) return
-        const { data, isSuccess } = await refetchUser()
-        if (!isSuccess || !data || userId.value !== expectedId) {
-          message.value = 'Unable to reload the user. Please try again.'
-          return
-        }
-        values.username = data.username
-        values.email = data.email
-        fieldErrors.value = {}
-        message.value = ''
-        errorKind.value = null
-        form.value?.resetValidation()
-      }
       if (error.kind === 'UNAUTHENTICATED') return
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
       message.value = ['SERVER', 'NETWORK'].includes(error.kind) ? 'Unable to save. Please try again.' : error.message
     } else message.value = 'Unable to save. Please try again.'
   }
+}
+
+/**
+ * Replaces a conflicting draft with the latest documented user detail.
+ * @returns A promise that settles after the reload request.
+ */
+async function reload(): Promise<void> {
+  const expectedId = userId.value
+  if (expectedId === null) return
+  const { data, isSuccess } = await refetchUser()
+  if (!isSuccess || !data || userId.value !== expectedId) {
+    message.value = 'Unable to reload the user. Please try again.'
+    return
+  }
+  values.username = data.username
+  values.email = data.email
+  fieldErrors.value = {}
+  message.value = ''
+  errorKind.value = null
+  form.value?.resetValidation()
 }
 </script>
 
