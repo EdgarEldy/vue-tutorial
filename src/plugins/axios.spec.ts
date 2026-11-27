@@ -144,4 +144,29 @@ describe('Axios authentication clients', () => {
     expect(useAuthStore().token).toBe(replacement)
     expect(navigate).not.toHaveBeenCalled()
   })
+
+  it('does not clear a new session when an anonymous request returns 401', async () => {
+    const { router } = await import('@/router')
+    const navigate = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+    useAuthStore().clearToken()
+    let releaseResponse = () => {}
+    let markReceived = () => {}
+    const received = new Promise<void>((resolve) => { markReceived = resolve })
+    const responseReady = new Promise<void>((resolve) => { releaseResponse = resolve })
+    server.use(http.get('*/api/v1/protected', async () => {
+      markReceived()
+      await responseReady
+      return new HttpResponse(null, { status: 401 })
+    }))
+
+    const request = api.get('/protected')
+    await received
+    const token = createToken('new-session')
+    useAuthStore().setToken(token)
+    releaseResponse()
+
+    await expect(request).rejects.toMatchObject({ kind: 'UNAUTHENTICATED' })
+    expect(useAuthStore().token).toBe(token)
+    expect(navigate).not.toHaveBeenCalled()
+  })
 })
