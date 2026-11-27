@@ -22,6 +22,7 @@ const initialized = ref(false)
 const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 let generation = 0
+let reloadGeneration = 0
 onBeforeUnmount(() => { generation++ })
 
 // Reload detail on every opening; cached data alone may describe an old assignment.
@@ -83,12 +84,13 @@ async function save(): Promise<void> {
  */
 async function reload(): Promise<void> {
   const opening = generation
+  const request = ++reloadGeneration
   initialized.value = false
   message.value = ''
   const userId = id.value
   if (userId === null) return
   const { data: detail, isSuccess, error } = await refetchUser()
-  if (opening !== generation) return
+  if (opening !== generation || request !== reloadGeneration) return
   if (error instanceof AppError && error.kind === 'NOT_FOUND') {
     show('User not found.', 'error')
     emit('update:modelValue', false)
