@@ -49,4 +49,16 @@ describe('startup session verification', () => {
 
     expect(api.get).not.toHaveBeenCalled()
   })
+
+  it('keeps a restored session when verification succeeds', async () => {
+    const storedToken = token()
+    window.localStorage.setItem('vue-tutorial-token', storedToken)
+    vi.mocked(api.get).mockResolvedValue({ data: {} })
+
+    render(App, { global: { stubs: ['v-app', 'RouterView'] } })
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me'))
+    expect(useAuthStore().token).toBe(storedToken)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(storedToken)
+  })
 })
