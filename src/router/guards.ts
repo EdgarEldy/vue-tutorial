@@ -2,8 +2,8 @@ import type { NavigationGuardReturn, RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 type AccessGuard = (
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
+  to: Pick<RouteLocationNormalized, 'fullPath'>,
+  from: Pick<RouteLocationNormalized, 'fullPath'>,
 ) => NavigationGuardReturn | Promise<NavigationGuardReturn>
 
 /**
