@@ -3,7 +3,6 @@ import { nextTick, reactive, ref, watch } from 'vue'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
 import { AppError } from '@/types/api'
-import { useSnackbar } from '@/composables/useSnackbar'
 import { useCreatePermissionMutation } from '../composables/usePermissionMutations'
 import { usePermissions } from '../composables/usePermissions'
 
@@ -20,7 +19,6 @@ const errorKind = ref<AppError['kind'] | null>(null)
 const mutation = useCreatePermissionMutation()
 const params = ref({ page: 0, size: 1000 })
 const { refetch: refetchPermissions } = usePermissions(params)
-const { show } = useSnackbar()
 const rules = {
   resource: [(value: string) => schema.shape.resource.safeParse(value).success || 'Resource is required'],
   action: [(value: string) => schema.shape.action.safeParse(value).success || 'Action is required'],
@@ -53,10 +51,7 @@ async function submit(): Promise<void> {
     emit('update:modelValue', false)
   } catch (error) {
     if (error instanceof AppError) {
-      if (error.kind === 'FORBIDDEN') {
-        show('Accès interdit', 'error')
-        return
-      }
+      if (error.kind === 'FORBIDDEN') return
 
       if (error.kind === 'UNAUTHENTICATED') return
       fieldErrors.value = error.fieldErrors ?? {}
@@ -82,9 +77,9 @@ async function reload(): Promise<void> {
 </script>
 
 <template>
-  <v-dialog :model-value="modelValue" :persistent="mutation.isPending.value" max-width="500" @update:model-value="emit('update:modelValue', $event)">
+  <v-dialog :model-value="modelValue" aria-labelledby="permission-form-title" :persistent="mutation.isPending.value" max-width="500" @update:model-value="emit('update:modelValue', $event)">
     <v-card rounded="lg">
-      <v-card-title class="pa-6 pb-2">New Permission</v-card-title>
+      <v-card-title id="permission-form-title" class="pa-6 pb-2">New Permission</v-card-title>
       <v-card-text>
         <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
           {{ message }}
