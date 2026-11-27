@@ -46,7 +46,7 @@ describe('startup session verification', () => {
     vi.mocked(api.get).mockRejectedValue(new AppError('UNAUTHENTICATED', 401, 'Unauthorized'))
 
     render(App, { global: { stubs: ['v-app', 'v-alert', 'RouterView'] } })
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me', { timeout: 10_000 }))
     await waitFor(() => expect(useAuthStore().token).toBeNull())
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
   })
@@ -64,7 +64,7 @@ describe('startup session verification', () => {
 
     render(App, { global: { stubs: ['v-app', 'RouterView'] } })
 
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me', { timeout: 10_000 }))
     expect(useAuthStore().token).toBe(storedToken)
     expect(window.localStorage.getItem('vue-tutorial-token')).toBe(storedToken)
   })
@@ -119,11 +119,14 @@ describe('startup session verification', () => {
       'v-app': { template: '<div><slot /></div>' },
       'v-alert': true,
       'v-snackbar': true,
+      'v-main': { template: '<main><slot /></main>' },
+      'v-progress-circular': { template: '<div aria-label="Verifying session" />' },
       RouterView: { template: '<div>Protected content</div>' },
     } } })
 
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me', { timeout: 10_000 }))
     expect(view.queryByText('Protected content')).toBeNull()
+    expect(view.getByLabelText('Verifying session')).toBeTruthy()
     finish({ data: {} })
     await view.findByText('Protected content')
   })
