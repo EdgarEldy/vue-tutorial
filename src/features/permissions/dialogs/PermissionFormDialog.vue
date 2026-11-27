@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { AppError } from '@/types/api'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { useCreatePermissionMutation } from '../composables/usePermissionMutations'
+import { usePermissions } from '../composables/usePermissions'
 
 /** Controls the creation dialog from the list page. */
 const props = defineProps<{ modelValue: boolean }>()
@@ -17,6 +18,8 @@ const fieldErrors = ref<Record<string, string>>({})
 const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 const mutation = useCreatePermissionMutation()
+const params = ref({ page: 0, size: 1000 })
+const { refetch: refetchPermissions } = usePermissions(params)
 const { show } = useSnackbar()
 const rules = {
   resource: [(value: string) => schema.shape.resource.safeParse(value).success || 'Resource is required'],
@@ -54,6 +57,20 @@ async function submit(): Promise<void> {
         show('Accès interdit', 'error')
         return
       }
+
+      /**
+       * Refreshes the list after a creation conflict without discarding the user's draft.
+       * @returns A promise that settles after the reload request.
+       */
+      async function reload(): Promise<void> {
+        const { isSuccess } = await refetchPermissions()
+        if (!isSuccess) {
+          message.value = 'Unable to reload permissions. Please try again.'
+          return
+        }
+        message.value = ''
+        errorKind.value = null
+      }
       if (error.kind === 'UNAUTHENTICATED') return
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
@@ -70,7 +87,7 @@ async function submit(): Promise<void> {
       <v-card-text>
         <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
           {{ message }}
-          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="emit('update:modelValue', false)">Reload</v-btn>
+          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="reload">Reload</v-btn>
         </v-alert>
         <v-form id="permission-form" ref="form" @submit.prevent="submit">
           <v-text-field v-model="values.resource" label="Resource" variant="outlined" class="full-width" :rules="rules.resource" :error-messages="fieldErrors.resource" />
