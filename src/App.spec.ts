@@ -86,6 +86,27 @@ describe('startup session verification', () => {
     expect(useAuthStore().token).toBe(storedToken)
   })
 
+  it('preserves the session and offers retry when the network is unavailable', async () => {
+    const storedToken = token()
+    window.localStorage.setItem('vue-tutorial-token', storedToken)
+    vi.mocked(api.get).mockRejectedValue(new AppError('NETWORK', 0, 'Unable to connect. Please try again.'))
+    const view = render(App, {
+      global: {
+        stubs: {
+          'v-app': { template: '<div><slot /></div>' },
+          'v-alert': { template: '<div><slot /></div>' },
+          'v-btn': { template: '<button><slot /></button>' },
+          'v-snackbar': true,
+          RouterView: true,
+        },
+      },
+    })
+
+    await view.findByText('Unable to verify your session. Check your connection and try again.')
+    expect(useAuthStore().token).toBe(storedToken)
+    expect(view.getByRole('button', { name: 'Retry' })).toBeTruthy()
+  })
+
   it('warns when stored credentials cannot be removed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
