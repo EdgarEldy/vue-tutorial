@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useTheme } from 'vuetify'
+import { useDisplay, useTheme } from 'vuetify'
 import { useAuthStore } from '@/stores/auth'
 
 interface DashboardMetric {
@@ -23,10 +23,15 @@ interface DemoOrder {
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const display = useDisplay()
 const theme = useTheme()
 
 // refs make the responsive drawer and theme switch reactive to user interaction.
-const drawer = ref(true)
+const drawer = ref(!display.mobile.value)
+// A temporary mobile drawer should start closed so it never covers the dashboard content.
+watch(display.mobile, (isMobile) => {
+  drawer.value = !isMobile
+})
 const isDark = computed(() => theme.global.current.value.dark)
 const userName = computed(() => authStore.claims?.sub ?? 'Guest')
 const userRole = computed(() => authStore.roles[0])
