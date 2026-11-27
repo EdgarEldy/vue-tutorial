@@ -1,4 +1,4 @@
-import type { Directive } from 'vue'
+import { shallowRef, watchEffect, type Directive, type Ref, type WatchStopHandle } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 
 /**
@@ -6,6 +6,8 @@ import { useAuthStore } from '@/stores/auth'
  */
 interface RoleElementState {
   anchor: Comment
+  roles: Ref<string | string[]>
+  stop: WatchStopHandle
 }
 
 const elementStates = new WeakMap<HTMLElement, RoleElementState>()
@@ -38,18 +40,28 @@ export const roleDirective: Directive<HTMLElement, string | string[]> = {
   mounted(element, binding) {
     const anchor = document.createComment('v-role')
     element.parentNode?.insertBefore(anchor, element)
-    elementStates.set(element, { anchor })
-
-    const requestedRoles = Array.isArray(binding.value) ? binding.value : [binding.value]
     const authStore = useAuthStore()
+    const roles = shallowRef(binding.value)
+    // A directive hook is not a render effect: watch claims independently of parent updates.
+    const stop = watchEffect(() => {
+      const requestedRoles = Array.isArray(roles.value) ? roles.value : [roles.value]
+      renderRoleElement(element, requestedRoles.some((role) => authStore.hasRole(role)))
+    }, { flush: 'sync' })
+    elementStates.set(element, { anchor, roles, stop })
+    const requestedRoles = Array.isArray(roles.value) ? roles.value : [roles.value]
     renderRoleElement(element, requestedRoles.some((role) => authStore.hasRole(role)))
   },
   updated(element, binding) {
+    const state = elementStates.get(element)
+    if (!state) return
+    state.roles.value = binding.value
     const requestedRoles = Array.isArray(binding.value) ? binding.value : [binding.value]
-    const authStore = useAuthStore()
-    renderRoleElement(element, requestedRoles.some((role) => authStore.hasRole(role)))
+    renderRoleElement(element, requestedRoles.some((role) => useAuthStore().hasRole(role)))
   },
   beforeUnmount(element) {
+    const state = elementStates.get(element)
+    state?.stop()
+    state?.anchor.remove()
     elementStates.delete(element)
   },
 }
