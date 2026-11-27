@@ -100,7 +100,8 @@ export const api = axios.create({ baseURL })
 export const publicApi = axios.create({ baseURL })
 
 // Axios request interceptors run before each request, so the current session is used.
-api.interceptors.request.use(addBearerToken)
+// Capture the session before a caller can synchronously clear or replace it.
+api.interceptors.request.use(addBearerToken, undefined, { synchronous: true })
 publicApi.interceptors.request.use(recordPublicSession)
 
 // Both clients normalize errors, while only the protected client receives auth headers.
