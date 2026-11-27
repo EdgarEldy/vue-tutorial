@@ -113,7 +113,7 @@ function toggleTheme(): void {
  * @returns A promise that settles after Vue Router completes navigation.
  */
 async function signOut(): Promise<void> {
-  authStore.clearToken()
+  await authStore.logout()
   await router.push('/login')
 }
 </script>
