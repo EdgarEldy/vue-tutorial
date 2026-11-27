@@ -180,6 +180,25 @@ describe('auth store', () => {
     expect(useAuthStore().token).toBeNull()
   })
 
+  it('rejects a new account if the tab-state marker cannot be written', () => {
+    const store = useAuthStore()
+    const persistent = createToken()
+    const replacement = createToken(Math.floor(Date.now() / 1000) + 7200)
+    store.setToken(persistent)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+
+    store.setToken(replacement, false)
+
+    expect(store.token).toBe(persistent)
+    expect(store.storageError).toBe(true)
+    expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
+    write.mockRestore()
+    setActivePinia(createPinia())
+    useAuthStore().restoreSession()
+    expect(useAuthStore().token).toBe(persistent)
+  })
+
   it('preserves a persistent session replaced by another tab before logout', () => {
     const store = useAuthStore()
     store.setToken(createToken())
