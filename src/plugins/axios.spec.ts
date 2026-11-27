@@ -93,4 +93,31 @@ describe('Axios authentication clients', () => {
     expect(apiAuthorization).toBeNull()
     expect(useAuthStore().isAuthenticated).toBe(false)
   })
+
+  it('clears the session and preserves the current URL on a protected 401', async () => {
+    const { router } = await import('@/router')
+    await router.push('/categories?search=blue')
+    const navigate = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+    server.use(http.get('*/api/v1/protected', () => new HttpResponse(null, { status: 401 })))
+
+    await expect(api.get('/protected')).rejects.toMatchObject({ kind: 'UNAUTHENTICATED' })
+
+    expect(useAuthStore().token).toBeNull()
+    expect(navigate).toHaveBeenCalledWith({
+      path: '/login',
+      query: { returnUrl: '/categories?search=blue' },
+    })
+  })
+
+  it('does not redirect or clear an existing session for a login 401', async () => {
+    const { router } = await import('@/router')
+    const navigate = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+    const token = useAuthStore().token
+    server.use(http.post('*/api/v1/auth/login', () => new HttpResponse(null, { status: 401 })))
+
+    await expect(publicApi.post('/auth/login')).rejects.toMatchObject({ kind: 'UNAUTHENTICATED' })
+
+    expect(useAuthStore().token).toBe(token)
+    expect(navigate).not.toHaveBeenCalled()
+  })
 })
