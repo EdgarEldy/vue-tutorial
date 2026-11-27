@@ -52,6 +52,7 @@ describe('RolesView', () => {
     }))
     const view = setup()
     await view.findByText('Unable to load roles.')
+    expect(view.queryByText('No roles found.')).toBeNull()
     await fireEvent.click(view.getByRole('button', { name: /retry/i }))
     await view.findByText('OPERATORS')
   })
@@ -74,15 +75,27 @@ describe('RolesView', () => {
 
   it('requests the next server page from the table paginator', async () => {
     const pages: string[] = []
-    server.use(http.get('*/api/v1/roles', ({ request }) => {
-      const current = new URL(request.url).searchParams.get('page') ?? ''
-      if (new URL(request.url).searchParams.get('size') === '10') pages.push(current)
-      return HttpResponse.json({ success: true, data: { ...page([role]), page: Number(current), totalElements: 21, totalPages: 3 } })
+    let release: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    server.use(http.get('*/api/v1/roles', async ({ request }) => {
+      const url = new URL(request.url)
+      const current = url.searchParams.get('page') ?? ''
+      if (url.searchParams.get('size') === '10') {
+        pages.push(current)
+        if (current === '1') await pending
+      }
+      const row = current === '1' ? { ...role, id: 13, role_name: 'EDITORS' } : role
+      return HttpResponse.json({ success: true, data: { ...page([row]), page: Number(current), totalElements: 21, totalPages: 3 } })
     }))
     const view = setup()
     await view.findByText('OPERATORS')
     await fireEvent.click(view.getByRole('button', { name: /next page/i }))
     await waitFor(() => expect(pages).toContain('1'))
+    expect(view.getByText('21 roles total')).toBeTruthy()
+    release?.()
+    await view.findByText('EDITORS')
+    expect(view.queryByText('OPERATORS')).toBeNull()
+    expect(view.container.textContent).toMatch(/11\s*[-–]\s*20\s+of\s+21/)
   })
 
   it('hides admin actions for a non-admin session', async () => {
