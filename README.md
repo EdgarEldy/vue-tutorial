@@ -389,7 +389,9 @@ Each `features/<name>/` folder contains:
 
 ### Session
 
-- `login` returns `access_token`. Store it in `localStorage` under a single key.
+- `login` returns `access_token`. With Remember me selected (the default), store it in
+  `localStorage`; otherwise, store it in `sessionStorage` for the current tab. Both use the
+  same key and are cleared on logout.
 - `src/utils/jwt.ts` decodes the payload (base64url -> JSON, no signature check) into
   `{ sub, roles, permissions, exp, jti }`.
 - `src/stores/auth.ts` (Pinia) exposes: `token`, `claims`, `roles`, `permissions`, `isAuthenticated`,
@@ -716,7 +718,7 @@ Depends on `feature/products` and `feature/customers`.
 
 ### Authentication and session
 - JWT decode (no library): base64url -> JSON, claims, expiry check
-- `localStorage` for token; session restore at startup
+- `localStorage` or tab-scoped `sessionStorage` for the token; session restore at startup
 - Pinia `auth.ts` as single source of truth; `setActivePinia` for test isolation
 
 ### Server state
