@@ -124,22 +124,22 @@ async function confirmDelete(): Promise<void> {
       :items-per-page-options="[10, 25, 50, 100]"
       class="rounded-lg"
     >
-      <template #item.username="{ item }">
+      <template #[`item.username`]="{ item }">
         <div class="d-flex align-center ga-3">
           <v-avatar color="primary" size="32">{{ item.first_name.charAt(0).toUpperCase() }}</v-avatar>
           <strong>{{ item.first_name }} {{ item.last_name }}</strong>
         </div>
       </template>
-      <template #item.roles="{ item }">
+      <template #[`item.roles`]="{ item }">
         <v-chip v-for="role in item.roles" :key="role.id" color="primary" size="small" class="mr-1">{{ role.role_name }}</v-chip>
         <span v-if="!item.roles.length" class="text-medium-emphasis">See manage roles</span>
       </template>
-      <template #item.status="{ item }">
+      <template #[`item.status`]="{ item }">
         <v-chip :color="item.account_locked ? 'error' : item.enabled ? 'success' : 'warning'" size="small">
           {{ item.account_locked ? 'Locked' : item.enabled ? 'Active' : 'Inactive' }}
         </v-chip>
       </template>
-      <template #item.actions="{ item }">
+      <template #[`item.actions`]="{ item }">
         <span v-role="'ADMIN'">
         <v-menu>
           <template #activator="{ props }">
