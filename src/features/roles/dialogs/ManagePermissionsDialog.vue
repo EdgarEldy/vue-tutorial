@@ -4,6 +4,7 @@ import { AppError } from '@/types/api'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { usePermissions } from '@/features/permissions/composables/usePermissions'
 import { useUpdateRolePermissionsMutation } from '../composables/useRoleMutations'
+import { useRoles } from '../composables/useRoles'
 import type { RoleResponse } from '../types'
 
 /** The list response supplies the role's existing permissions; no role detail endpoint is assumed. */
@@ -11,6 +12,7 @@ const props = defineProps<{ modelValue: boolean; role: RoleResponse | null }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 const params = ref({ page: 0, size: 1000 })
 const { data, isLoading, isError, refetch } = usePermissions(params)
+const { refetch: refetchRoles } = useRoles(params)
 const mutation = useUpdateRolePermissionsMutation()
 const { show } = useSnackbar()
 const initial = ref<number[]>([])
@@ -54,6 +56,26 @@ async function save(): Promise<void> {
         show('Accès interdit', 'error')
         return
       }
+
+      /**
+       * Refreshes the role list after a conflict and replaces the stale assignment snapshot.
+       * @returns A promise that settles after the reload request.
+       */
+      async function reload(): Promise<void> {
+        const roleId = props.role?.id
+        if (roleId === undefined) return
+        const { data: roles, isSuccess } = await refetchRoles()
+        const latest = roles?.content.find(role => role.id === roleId)
+        if (!isSuccess || !latest || props.role?.id !== roleId) {
+          message.value = 'Unable to reload the role. Please try again.'
+          return
+        }
+        initial.value = latest.permissions.map(permission => permission.id)
+        selected.value = [...initial.value]
+        message.value = ''
+        errorKind.value = null
+        await refetch()
+      }
       if (error.kind === 'UNAUTHENTICATED') return
       errorKind.value = error.kind
       message.value = ['SERVER', 'NETWORK'].includes(error.kind) ? 'Unable to save. Please try again.' : error.message
@@ -70,7 +92,7 @@ async function save(): Promise<void> {
         <p class="mb-4">Select the permissions to assign to this role.</p>
         <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
           {{ message }}
-          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="emit('update:modelValue', false)">Reload</v-btn>
+          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="reload">Reload</v-btn>
         </v-alert>
         <v-progress-linear v-if="isLoading" indeterminate color="primary" />
         <v-alert v-else-if="isError" type="error" variant="tonal">
