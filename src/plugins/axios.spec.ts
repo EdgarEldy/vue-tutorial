@@ -1,7 +1,19 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
 import { api, publicApi } from './axios'
+
+function createToken(subject: string): string {
+  const payload = btoa(JSON.stringify({
+    sub: subject,
+    roles: [],
+    permissions: [],
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+  return `header.${payload}.signature`
+}
 
 let apiAuthorization: string | null = null
 let publicAuthorization: string | null = null
@@ -27,21 +39,23 @@ describe('Axios authentication clients', () => {
   })
 
   beforeEach(() => {
+    setActivePinia(createPinia())
     window.localStorage.clear()
-    window.localStorage.setItem('vue-tutorial-token', 'access-token')
+    useAuthStore().setToken(createToken('current'))
     apiAuthorization = null
     publicAuthorization = null
   })
 
   afterEach(() => {
     server.resetHandlers()
+    vi.restoreAllMocks()
   })
 
-  it('adds the stored Bearer token to requests from api', async () => {
+  it('adds the session Bearer token to requests from api', async () => {
     const response = await api.get('/protected')
 
     expect(response.data).toEqual({ ok: true })
-    expect(apiAuthorization).toBe('Bearer access-token')
+    expect(apiAuthorization).toBe(`Bearer ${useAuthStore().token}`)
   })
 
   it('does not add the stored Bearer token to requests from publicApi', async () => {
@@ -49,5 +63,23 @@ describe('Axios authentication clients', () => {
 
     expect(response.data).toEqual({ ok: true })
     expect(publicAuthorization).toBeNull()
+  })
+
+  it('uses the in-memory session when storage writes and removal fail', async () => {
+    const store = useAuthStore()
+    const replacement = createToken('replacement')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked') })
+
+    store.setToken(replacement)
+    store.restoreSession()
+    await api.get('/protected')
+    expect(apiAuthorization).toBe(`Bearer ${replacement}`)
+
+    store.clearToken()
+    store.restoreSession()
+    await api.get('/protected')
+    expect(apiAuthorization).toBeNull()
+    expect(store.isAuthenticated).toBe(false)
   })
 })
