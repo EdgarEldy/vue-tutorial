@@ -57,30 +57,31 @@ async function save(): Promise<void> {
         return
       }
 
-      /**
-       * Refreshes the role list after a conflict and replaces the stale assignment snapshot.
-       * @returns A promise that settles after the reload request.
-       */
-      async function reload(): Promise<void> {
-        const roleId = props.role?.id
-        if (roleId === undefined) return
-        const { data: roles, isSuccess } = await refetchRoles()
-        const latest = roles?.content.find(role => role.id === roleId)
-        if (!isSuccess || !latest || props.role?.id !== roleId) {
-          message.value = 'Unable to reload the role. Please try again.'
-          return
-        }
-        initial.value = latest.permissions.map(permission => permission.id)
-        selected.value = [...initial.value]
-        message.value = ''
-        errorKind.value = null
-        await refetch()
-      }
       if (error.kind === 'UNAUTHENTICATED') return
       errorKind.value = error.kind
       message.value = ['SERVER', 'NETWORK'].includes(error.kind) ? 'Unable to save. Please try again.' : error.message
     } else message.value = 'Unable to save. Please try again.'
   }
+}
+
+/**
+ * Refreshes the role list after a conflict and replaces the stale assignment snapshot.
+ * @returns A promise that settles after the reload request.
+ */
+async function reload(): Promise<void> {
+  const roleId = props.role?.id
+  if (roleId === undefined) return
+  const { data: roles, isSuccess } = await refetchRoles()
+  const latest = roles?.content.find(role => role.id === roleId)
+  if (!isSuccess || !latest || props.role?.id !== roleId) {
+    message.value = 'Unable to reload the role. Please try again.'
+    return
+  }
+  initial.value = latest.permissions.map(permission => permission.id)
+  selected.value = [...initial.value]
+  message.value = ''
+  errorKind.value = null
+  await refetch()
 }
 </script>
 
