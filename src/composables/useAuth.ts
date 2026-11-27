@@ -1,8 +1,8 @@
-import { storeToRefs, type StoreToRefs } from 'pinia'
+import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 
 type AuthStore = ReturnType<typeof useAuthStore>
-type AuthSlice = StoreToRefs<AuthStore> & Pick<
+type AuthSlice = ReturnType<typeof storeToRefs<AuthStore>> & Pick<
   AuthStore,
   'setToken' | 'clearToken' | 'logout' | 'restoreSession' | 'hasRole' | 'hasPermission'
 >
