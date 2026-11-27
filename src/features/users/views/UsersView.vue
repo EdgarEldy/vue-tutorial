@@ -124,8 +124,9 @@ async function confirmDelete(): Promise<void> {
     >
       <template #[`item.username`]="{ item }">
         <div class="d-flex align-center ga-3">
-          <v-avatar color="primary" size="32">{{ item.first_name.charAt(0).toUpperCase() }}</v-avatar>
-          <strong>{{ item.first_name }} {{ item.last_name }}</strong>
+          <v-avatar color="primary" size="32">{{ item.first_name?.charAt(0).toUpperCase() || item.last_name?.charAt(0).toUpperCase() || item.username?.charAt(0).toUpperCase() || '?' }}</v-avatar>
+          <strong v-if="item.first_name || item.last_name">{{ item.first_name }} {{ item.last_name }}</strong>
+          <strong v-else>{{ item.username }}</strong>
         </div>
       </template>
       <template #[`item.roles`]="{ item }">
