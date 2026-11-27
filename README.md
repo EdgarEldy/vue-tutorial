@@ -391,16 +391,18 @@ Each `features/<name>/` folder contains:
 
 - `login` returns `access_token`. With Remember me selected (the default), store it in
   `localStorage`; otherwise, store it in `sessionStorage` for the current tab. A tab-scoped
-  session does not remove a different persistent session. Signing out suppresses persistent
-  fallback in that tab so another account is not restored there automatically.
+  session does not remove a persistent session belonging to another account. Switching from
+  this tab's persistent session to a temporary one removes the previous stored token.
+  Signing out suppresses persistent fallback in that tab so another account is not restored
+  there automatically.
 - `src/utils/jwt.ts` decodes the payload (base64url -> JSON, no signature check) into
   `{ sub, roles, permissions, exp, jti }`.
 - `src/stores/auth.ts` (Pinia) exposes: `token`, `claims`, `roles`, `permissions`, `isAuthenticated`,
   `isAdmin`, `setToken`, `clearToken`.
 - **Roles and permissions come from JWT claims**, not from `/auth/me`.
 - On app start (`App.vue` `onMounted`), if a stored token is still valid (check `exp`), rebuild
-  the session and call `/auth/me`; protected content is withheld until verification completes.
-  If the call fails, clear the session and return to login.
+  the session and call `/auth/me` with a 10-second timeout; protected content is withheld
+  until verification completes. If the call fails, clear the session and return to login.
 - On `401`, clear the session, redirect to `/login?returnUrl=<path>`.
 - `logout` starts a bounded backend revocation request and clears the local session immediately,
   even if the request fails.
