@@ -17,6 +17,7 @@ const editing = ref(false)
   <section class="profile-page">
     <h1 class="mb-6">Profile</h1>
     <LoadingSpinner v-if="isLoading" label="Loading profile" />
+    <v-alert v-else-if="isError && error instanceof AppError && error.kind === 'NOT_FOUND'" type="info" variant="tonal">Profile not found.</v-alert>
     <ErrorBanner v-else-if="isError" :message="error instanceof AppError ? error.message : 'Unable to load your profile.'" @retry="refetch()" />
     <v-alert v-else-if="!data" type="info" variant="tonal">Profile information is unavailable.</v-alert>
     <div v-else class="profile-grid">
