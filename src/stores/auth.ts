@@ -5,6 +5,7 @@ import { AppError } from '@/types/api'
 import { decodeJwt, type JwtClaims } from '@/utils/jwt'
 
 const TOKEN_STORAGE_KEY = 'vue-tutorial-token'
+const SUPPRESS_PERSISTENT_KEY = 'vue-tutorial-suppress-persistent'
 
 /**
  * Determines whether the decoded access token has passed its Unix-seconds expiration.
@@ -24,6 +25,7 @@ export const useAuthStore = defineStore('auth', () => {
   const claims = ref<JwtClaims | null>(null)
   const storageError = ref(false)
   let sessionInitialized = false
+  let storageMode: 'localStorage' | 'sessionStorage' | null = null
   let expiryTimer: ReturnType<typeof setTimeout> | undefined
 
   // computed() derives claims-based values and recalculates only when session state changes.
@@ -48,21 +50,27 @@ export const useAuthStore = defineStore('auth', () => {
       return
     }
 
+    const selectedMode = remember ? 'localStorage' : 'sessionStorage'
     token.value = accessToken
     claims.value = decodedClaims
+    storageMode = selectedMode
     scheduleExpiry(decodedClaims.exp)
     if (typeof window !== 'undefined') {
       let failed = false
       try {
-        const previousStorage = remember ? window.sessionStorage : window.localStorage
-        previousStorage.removeItem(TOKEN_STORAGE_KEY)
+        if (remember) {
+          window.sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+          window.sessionStorage.removeItem(SUPPRESS_PERSISTENT_KEY)
+        } else {
+          // A tab-scoped session must never delete another tab's persistent session.
+          window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, '1')
+        }
       } catch {
         failed = true
-        console.error('Unable to remove the previous session; stored credentials may be stale.')
+        console.error('Unable to update tab session settings; stored credentials may be stale.')
       }
       try {
-        const selectedStorage = remember ? window.localStorage : window.sessionStorage
-        selectedStorage.setItem(TOKEN_STORAGE_KEY, accessToken)
+        window[selectedMode].setItem(TOKEN_STORAGE_KEY, accessToken)
       } catch {
         failed = true
         console.error('Unable to persist the current session; stored credentials may be stale.')
@@ -79,33 +87,39 @@ export const useAuthStore = defineStore('auth', () => {
     sessionInitialized = true
     if (expiryTimer !== undefined) clearTimeout(expiryTimer)
     expiryTimer = undefined
+    const previousToken = token.value
+    const previousMode = storageMode
     token.value = null
     claims.value = null
+    storageMode = null
     if (typeof window !== 'undefined') {
       let failed = false
-      for (const storageName of ['localStorage', 'sessionStorage'] as const) {
-        try {
-          window[storageName].removeItem(TOKEN_STORAGE_KEY)
-        } catch {
-          failed = true
-          console.error('Unable to remove the stored session. It may remain after reload.')
+      try {
+        if (previousToken && previousMode &&
+            window[previousMode].getItem(TOKEN_STORAGE_KEY) === previousToken) {
+          window[previousMode].removeItem(TOKEN_STORAGE_KEY)
         }
+        // Do not fall back to another tab's persistent account after this tab signs out.
+        window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, '1')
+      } catch {
+        failed = true
+        console.error('Unable to remove the stored session. It may remain after reload.')
       }
       storageError.value = failed
     }
   }
 
   /**
-   * Blacklists the current token when possible, then clears the local session regardless of response.
-   * @returns A promise that settles after the logout request and local cleanup complete.
+   * Starts token blacklisting and immediately clears the local session without touching replacements.
+   * @returns A promise that settles when the bounded logout request finishes.
    */
   async function logout(): Promise<void> {
+    const request = api.post('/auth/logout', undefined, { timeout: 10_000 })
+    clearToken()
     try {
-      await api.post('/auth/logout')
-    } catch {
-      // Local sign-out must still complete when the backend cannot be reached.
-    } finally {
-      clearToken()
+      await request
+    } catch (error) {
+      console.error('Unable to revoke the session on the server.', error)
     }
   }
 
@@ -123,7 +137,9 @@ export const useAuthStore = defineStore('auth', () => {
       if (typeof window !== 'undefined') {
         storedToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
         if (storedToken) remember = false
-        else storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+        else if (!window.sessionStorage.getItem(SUPPRESS_PERSISTENT_KEY)) {
+          storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+        }
       }
     } catch {
       console.error('Unable to read the stored session.')
@@ -132,8 +148,11 @@ export const useAuthStore = defineStore('auth', () => {
       return
     }
 
-    if (storedToken) setToken(storedToken, remember)
-    else clearToken()
+    if (storedToken) {
+      token.value = storedToken
+      storageMode = remember ? 'localStorage' : 'sessionStorage'
+      setToken(storedToken, remember)
+    }
   }
 
   /**
@@ -155,10 +174,8 @@ export const useAuthStore = defineStore('auth', () => {
           ? 'unauthenticated'
           : 'valid'
       }
-      if (error instanceof AppError && error.kind === 'UNAUTHENTICATED') {
-        clearToken()
-        return 'unauthenticated'
-      }
+      clearToken()
+      if (error instanceof AppError && error.kind === 'UNAUTHENTICATED') return 'unauthenticated'
       return 'unavailable'
     }
   }
