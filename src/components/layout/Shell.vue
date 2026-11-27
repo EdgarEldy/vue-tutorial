@@ -396,7 +396,7 @@ async function signOut(): Promise<void> {
 
 .shell-main {
   min-width: 0;
-  padding: 2rem 3rem;
+  padding: calc(64px + 3rem) 3rem 2rem;
 }
 
 .dashboard-content {
@@ -501,7 +501,7 @@ async function signOut(): Promise<void> {
 
 @media (max-width: 1100px) {
   .shell-main {
-    padding: 1.75rem 3rem;
+    padding: calc(64px + 2rem) 3rem 1.75rem;
   }
 
   .metrics-grid {
@@ -511,7 +511,7 @@ async function signOut(): Promise<void> {
 
 @media (max-width: 700px) {
   .shell-main {
-    padding: 1.1rem;
+    padding: calc(64px + 1.1rem) 1.1rem 1.1rem;
   }
 
   .metrics-grid {
