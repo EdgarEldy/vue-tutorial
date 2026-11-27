@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { AppError } from '@/types/api'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { useRoles } from '@/features/roles/composables/useRoles'
@@ -21,12 +21,12 @@ const initial = ref<number[]>([])
 const initialized = ref(false)
 const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
+let generation = 0
+onBeforeUnmount(() => { generation++ })
 
 // Reload detail on every opening; cached data alone may describe an old assignment.
-watch(id, async (userId, _previousId, onCleanup) => {
-  // Invalidating the watcher prevents an older opening from overwriting a newer draft.
-  let active = true
-  onCleanup(() => { active = false })
+watch(id, async (userId) => {
+  const opening = ++generation
   initialized.value = false
   selected.value = []
   initial.value = []
@@ -34,12 +34,7 @@ watch(id, async (userId, _previousId, onCleanup) => {
   errorKind.value = null
   if (userId === null) return
   await nextTick()
-  const { data: detail, isSuccess } = await refetchUser()
-  if (active && isSuccess && id.value === userId && detail?.id === userId) {
-    initial.value = detail.roles.map(role => role.id)
-    selected.value = [...initial.value]
-    initialized.value = true
-  }
+  if (opening === generation) await reload()
 }, { flush: 'sync', immediate: true })
 
 // Sets calculate only the changes, never an entire replacement assignment list.
@@ -61,13 +56,18 @@ async function save(): Promise<void> {
   if (id.value === null || !initialized.value || !isDirty.value || mutation.isPending.value) return
   message.value = ''
   errorKind.value = null
+  const opening = generation
   try {
     await mutation.mutateAsync({ id: id.value, request: diff.value })
+    if (opening !== generation) return
     emit('update:modelValue', false)
   } catch (error) {
+    if (opening !== generation) return
     if (error instanceof AppError) {
-      if (error.kind === 'FORBIDDEN') {
-        show('Accès interdit', 'error')
+      if (error.kind === 'FORBIDDEN') return
+      if (error.kind === 'NOT_FOUND') {
+        show('User not found.', 'error')
+        emit('update:modelValue', false)
         return
       }
       if (error.kind === 'UNAUTHENTICATED') return
@@ -82,27 +82,36 @@ async function save(): Promise<void> {
  * @returns A promise that settles when the latest user detail has been requested.
  */
 async function reload(): Promise<void> {
+  const opening = generation
   initialized.value = false
   message.value = ''
   const userId = id.value
-  const { data: detail, isSuccess } = await refetchUser()
-  if (isSuccess && userId !== null && id.value === userId && detail?.id === userId) {
+  if (userId === null) return
+  const { data: detail, isSuccess, error } = await refetchUser()
+  if (opening !== generation) return
+  if (error instanceof AppError && error.kind === 'NOT_FOUND') {
+    show('User not found.', 'error')
+    emit('update:modelValue', false)
+  } else if (isSuccess && id.value === userId && detail?.id === userId) {
     initial.value = detail.roles.map(role => role.id)
     selected.value = [...initial.value]
     initialized.value = true
+  } else {
+    message.value = 'Unable to load the user. Please try again.'
+    errorKind.value = 'NETWORK'
   }
 }
 </script>
 
 <template>
-  <v-dialog :model-value="modelValue" :persistent="mutation.isPending.value" max-width="500" @update:model-value="emit('update:modelValue', $event)">
+  <v-dialog :model-value="modelValue" aria-labelledby="manage-roles-title" :persistent="mutation.isPending.value" max-width="500" @update:model-value="emit('update:modelValue', $event)">
     <v-card rounded="lg">
-      <v-card-title class="pa-6 pb-2">Manage Roles — {{ userDetail?.first_name ?? user?.first_name }} {{ userDetail?.last_name ?? user?.last_name }}</v-card-title>
+      <v-card-title id="manage-roles-title" class="pa-6 pb-2">Manage Roles — {{ userDetail?.first_name ?? user?.first_name }} {{ userDetail?.last_name ?? user?.last_name }}</v-card-title>
       <v-card-text>
         <p class="mb-4">Select the roles to assign to this user.</p>
         <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
           {{ message }}
-          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="reload">Reload</v-btn>
+          <v-btn v-if="errorKind === 'CONFLICT' || !initialized" variant="text" @click="reload">Reload</v-btn>
         </v-alert>
         <v-progress-linear v-if="userLoading || rolesLoading" indeterminate color="primary" />
         <v-alert v-else-if="userError || rolesError" type="error" variant="tonal">
@@ -111,7 +120,7 @@ async function reload(): Promise<void> {
         </v-alert>
         <template v-else>
           <p v-if="!roles?.content.length">No roles available.</p>
-          <v-checkbox v-for="role in roles?.content ?? []" :key="role.id" v-model="selected" :value="role.id" :label="role.role_name" color="primary" hide-details />
+          <v-checkbox v-for="role in roles?.content ?? []" :key="role.id" v-model="selected" :value="role.id" :label="role.role_name" :disabled="!initialized" color="primary" hide-details />
         </template>
       </v-card-text>
       <v-card-actions class="px-6 pb-6">
