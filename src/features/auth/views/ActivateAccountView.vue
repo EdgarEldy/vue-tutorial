@@ -37,6 +37,9 @@ async function submit(): Promise<void> {
       fieldErrors.value = error.fieldErrors ?? {}
       errorMessage.value = error.message
     } else errorMessage.value = 'Unable to activate your account. Please try again.'
+  } finally {
+    // Drop the submitted one-time code from mutation state after each attempt.
+    mutation.reset()
   }
 }
 </script>
