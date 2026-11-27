@@ -54,14 +54,14 @@ async function submit(): Promise<void> {
   <main class="auth-page">
     <v-card class="auth-card" theme="dark" variant="flat" rounded="xl">
       <div class="brand"><v-avatar color="primary" rounded="lg" size="48"><v-icon icon="mdi-cart-outline" /></v-avatar><strong>ShopAdmin</strong></div>
-      <h1>Create an account</h1>
-      <p class="subtitle">Enter your details to get started</p>
+      <h1>Create account</h1>
+      <p class="subtitle">Fill in your details to get started</p>
       <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-5">{{ errorMessage }}</v-alert>
       <v-form ref="form" @submit.prevent="submit">
         <v-text-field v-model="values.first_name" label="First name" autocomplete="given-name" variant="outlined" :rules="rules.first_name" :error-messages="fieldErrors.first_name" />
         <v-text-field v-model="values.last_name" label="Last name" autocomplete="family-name" variant="outlined" :rules="rules.last_name" :error-messages="fieldErrors.last_name" />
-        <v-text-field v-model="values.username" label="Username" autocomplete="username" variant="outlined" :rules="rules.username" :error-messages="fieldErrors.username" />
         <v-text-field v-model="values.email" label="Email" type="email" autocomplete="email" variant="outlined" :rules="rules.email" :error-messages="fieldErrors.email" />
+        <v-text-field v-model="values.username" label="Username" autocomplete="username" variant="outlined" :rules="rules.username" :error-messages="fieldErrors.username" />
         <v-text-field v-model="values.password" label="Password" type="password" autocomplete="new-password" variant="outlined" :rules="rules.password" :error-messages="fieldErrors.password" />
         <v-text-field v-model="values.confirm_password" label="Confirm password" type="password" autocomplete="new-password" variant="outlined" :rules="rules.confirm_password" :error-messages="fieldErrors.confirm_password" />
         <v-btn type="submit" color="primary" block size="large" :loading="mutation.isPending.value">Create account</v-btn>
