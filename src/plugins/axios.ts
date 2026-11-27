@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import { mapApiError } from '@/utils/errorMapper'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+const requestSessions = new WeakMap<InternalAxiosRequestConfig, string | null>()
 
 /**
  * Adds the access token to requests from the authenticated API client.
@@ -13,11 +14,26 @@ const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 function addBearerToken(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
   // The store is authoritative after restoration, even if localStorage cannot be written.
   const pinia = getActivePinia()
-  if (!pinia) return config
+  if (!pinia) {
+    requestSessions.set(config, null)
+    return config
+  }
   const authStore = useAuthStore(pinia)
   authStore.restoreSession()
   const token = authStore.isAuthenticated ? authStore.token : null
+  requestSessions.set(config, token)
   if (token) config.headers.set('Authorization', `Bearer ${token}`)
+  return config
+}
+
+/**
+ * Records the session at dispatch without adding credentials to public requests.
+ * @param config - Axios's normalized outgoing request configuration.
+ * @returns The unchanged public request configuration.
+ */
+function recordPublicSession(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
+  const pinia = getActivePinia()
+  requestSessions.set(config, pinia ? useAuthStore(pinia).token : null)
   return config
 }
 
@@ -45,12 +61,8 @@ async function redirectAfterUnauthenticated(error: AxiosError<unknown>): Promise
     import('@/router'),
   ])
   const authStore = useAuthStore()
-  const requestAuthorization = error.config?.headers?.get('Authorization')
-  if (
-    typeof requestAuthorization === 'string' &&
-    requestAuthorization.startsWith('Bearer ') &&
-    requestAuthorization !== `Bearer ${authStore.token}`
-  ) return
+  if (error.config && requestSessions.has(error.config) &&
+      requestSessions.get(error.config) !== authStore.token) return
   authStore.clearToken()
   const returnUrl = router.currentRoute.value.fullPath
   await router.push({ path: '/login', query: { returnUrl } })
@@ -85,6 +97,7 @@ export const publicApi = axios.create({ baseURL })
 
 // Axios request interceptors run before each request, so the current session is used.
 api.interceptors.request.use(addBearerToken)
+publicApi.interceptors.request.use(recordPublicSession)
 
 // Both clients normalize errors, while only the protected client receives auth headers.
 api.interceptors.response.use((response) => response, rejectAsAppError)
