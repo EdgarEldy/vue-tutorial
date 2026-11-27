@@ -53,7 +53,7 @@ export const useAuthStore = defineStore('auth', () => {
         window.localStorage.setItem(TOKEN_STORAGE_KEY, accessToken)
       }
     } catch {
-      // In-memory authentication remains usable when browser storage is restricted.
+      console.error('Unable to persist the current session; stored credentials may be stale.')
     }
   }
 
@@ -70,7 +70,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       if (typeof window !== 'undefined') window.localStorage.removeItem(TOKEN_STORAGE_KEY)
     } catch {
-      // Clearing reactive state still prevents this page from using a stale credential.
+      console.error('Unable to remove the stored session. It may remain after reload.')
     }
   }
 
@@ -102,6 +102,7 @@ export const useAuthStore = defineStore('auth', () => {
         storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY)
       }
     } catch {
+      console.error('Unable to read the stored session.')
       clearToken()
       return
     }
