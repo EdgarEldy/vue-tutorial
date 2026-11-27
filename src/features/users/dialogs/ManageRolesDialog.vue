@@ -11,7 +11,7 @@ import type { UserResponse } from '../types'
 const props = defineProps<{ modelValue: boolean; user: UserResponse | null }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 const id = computed(() => props.modelValue ? props.user?.id ?? null : null)
-const { data: user, isLoading: userLoading, isError: userError, refetch: refetchUser } = useUser(id)
+const { data: userDetail, isLoading: userLoading, isError: userError, refetch: refetchUser } = useUser(id)
 const rolesParams = ref({ page: 0, size: 1000 })
 const { data: roles, isLoading: rolesLoading, isError: rolesError, refetch: refetchRoles } = useRoles(rolesParams)
 const mutation = useUpdateUserRolesMutation()
@@ -23,7 +23,10 @@ const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 
 // Reload detail on every opening; cached data alone may describe an old assignment.
-watch(id, async userId => {
+watch(id, async (userId, _previousId, onCleanup) => {
+  // Invalidating the watcher prevents an older opening from overwriting a newer draft.
+  let active = true
+  onCleanup(() => { active = false })
   initialized.value = false
   selected.value = []
   initial.value = []
@@ -32,7 +35,7 @@ watch(id, async userId => {
   if (userId === null) return
   await nextTick()
   const { data: detail, isSuccess } = await refetchUser()
-  if (isSuccess && id.value === userId && detail?.id === userId) {
+  if (active && isSuccess && id.value === userId && detail?.id === userId) {
     initial.value = detail.roles.map(role => role.id)
     selected.value = [...initial.value]
     initialized.value = true
@@ -94,7 +97,7 @@ async function reload(): Promise<void> {
 <template>
   <v-dialog :model-value="modelValue" :persistent="mutation.isPending.value" max-width="500" @update:model-value="emit('update:modelValue', $event)">
     <v-card rounded="lg">
-      <v-card-title class="pa-6 pb-2">Manage Roles — {{ user?.first_name }} {{ user?.last_name }}</v-card-title>
+      <v-card-title class="pa-6 pb-2">Manage Roles — {{ userDetail?.first_name ?? user?.first_name }} {{ userDetail?.last_name ?? user?.last_name }}</v-card-title>
       <v-card-text>
         <p class="mb-4">Select the roles to assign to this user.</p>
         <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
