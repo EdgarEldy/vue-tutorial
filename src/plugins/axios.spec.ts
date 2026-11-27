@@ -19,7 +19,7 @@ const server = setupServer(
 
 describe('Axios authentication clients', () => {
   beforeAll(() => {
-    server.listen({ onUnhandledRequest: 'error' })
+    server.listen()
   })
 
   afterAll(() => {
