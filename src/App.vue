@@ -2,11 +2,13 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const verificationFailed = ref(false)
+const { visible: snackbarVisible, message: snackbarMessage, color: snackbarColor } = useSnackbar()
 
 // onMounted runs in the browser after the app is installed, making localStorage restoration safe.
 onMounted(async () => {
@@ -26,5 +28,6 @@ onMounted(async () => {
       Unable to verify your session. Please sign in again.
     </v-alert>
     <RouterView />
+    <v-snackbar v-model="snackbarVisible" :color="snackbarColor">{{ snackbarMessage }}</v-snackbar>
   </v-app>
 </template>
