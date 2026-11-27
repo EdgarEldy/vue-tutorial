@@ -6,6 +6,7 @@ import { components, createVuetify } from 'vuetify/dist/vuetify.js'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { useAuthStore } from '@/stores/auth'
+import { useSnackbar } from '@/composables/useSnackbar'
 import EditUserDialog from './EditUserDialog.vue'
 
 const server = setupServer()
@@ -75,5 +76,45 @@ describe('EditUserDialog', () => {
     await fireEvent.update(screen.getByLabelText('Username'), 'draft-name')
     await view.rerender({ user: { ...user, email: 'new@example.com' } })
     expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('draft-name')
+  })
+
+  it('ignores a previous save after the editor is reopened', async () => {
+    let release: (() => void) | undefined
+    let started: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const sent = new Promise<void>(resolve => { started = resolve })
+    server.use(http.put('*/api/v1/users/12', async () => {
+      started?.()
+      await pending
+      return HttpResponse.json({ success: true, data: user })
+    }))
+    const view = await setup()
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await sent
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+    await fireEvent.update(screen.getByLabelText('Username'), 'new-draft')
+    const save = screen.getByRole('button', { name: 'Save' })
+    release?.()
+    await waitFor(() => expect(save.classList.contains('v-btn--loading')).toBe(false))
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('new-draft')
+    expect(screen.getByRole('dialog', { name: 'Edit user' })).toBeTruthy()
+  })
+
+  it('closes and reports a missing user', async () => {
+    server.use(http.put('*/api/v1/users/12', () => HttpResponse.json({ detail: 'Not found' }, { status: 404 })))
+    const view = await setup()
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(view.emitted('update:modelValue')).toContainEqual([false]))
+    expect(useSnackbar().message.value).toBe('User no longer exists.')
+  })
+
+  it('leaves forbidden notifications to the interceptor', async () => {
+    server.use(http.put('*/api/v1/users/12', () => HttpResponse.json({ detail: 'Forbidden' }, { status: 403 })))
+    const view = await setup()
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(useSnackbar().message.value).toBe('Access denied'))
+    expect(view.emitted('update:modelValue')).toBeUndefined()
   })
 })
