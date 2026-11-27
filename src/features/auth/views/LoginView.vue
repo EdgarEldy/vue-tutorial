@@ -5,12 +5,14 @@ import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
 import { useAuthStore } from '@/stores/auth'
 import { AppError } from '@/types/api'
+import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle.vue'
 import { useLoginMutation } from '../composables/useAuthMutations'
 
 const schema = z.object({ email: z.string().email(), password: z.string().min(1) })
 type FormValues = z.infer<typeof schema>
 
 const form = ref<VForm>()
+const passwordVisible = ref(false)
 // reactive() makes field changes available to both Vuetify and the submit handler.
 const values = reactive<FormValues>({ email: '', password: '' })
 const fieldErrors = ref<Record<string, string>>({})
@@ -70,7 +72,11 @@ async function submit(): Promise<void> {
       <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-5" role="alert">{{ errorMessage }}</v-alert>
       <v-form ref="form" @submit.prevent="submit">
         <v-text-field v-model="values.email" label="Email" type="email" autocomplete="email" variant="outlined" :rules="rules.email" :error-messages="fieldErrors.email" />
-        <v-text-field v-model="values.password" label="Password" type="password" autocomplete="current-password" variant="outlined" :rules="rules.password" :error-messages="fieldErrors.password" />
+        <v-text-field v-model="values.password" label="Password" :type="passwordVisible ? 'text' : 'password'" autocomplete="current-password" variant="outlined" :rules="rules.password" :error-messages="fieldErrors.password">
+          <template #append-inner>
+            <PasswordVisibilityToggle :visible="passwordVisible" label="Password" @toggle="passwordVisible = !passwordVisible" />
+          </template>
+        </v-text-field>
         <div class="text-right mb-5"><RouterLink to="/forgot-password">Forgot password?</RouterLink></div>
         <v-btn type="submit" color="primary" block size="large" :loading="mutation.isPending.value">Sign in</v-btn>
       </v-form>
