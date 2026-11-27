@@ -553,28 +553,28 @@ Depends on `feature/auth`. All routes use the `role('ADMIN')` guard.
 
 ### Tasks
 
-- [ ] `src/features/users/types.ts` -- `UserResponse`, `UpdateProfileRequest`, `UpdateUserRolesRequest`
-- [ ] `src/features/users/service.ts` -- `getAll`, `getById`, `update`, `delete`, `lock`, `unlock`, `updateRoles`
-- [ ] `src/features/users/composables/useUsers.ts` -- `useQuery` wrappers
-- [ ] `src/features/users/composables/useUserMutations.ts` -- `useMutation` wrappers
-- [ ] `src/features/users/views/UsersView.vue` -- paginated table; lock/unlock; delete with confirm; `v-role` gating; cannot lock own account
-- [ ] `src/features/users/dialogs/EditUserDialog.vue` -- username + email; maps 422
-- [ ] `src/features/users/dialogs/ManageRolesDialog.vue` -- current roles from `GET /users/{id}`; all roles as `v-checkbox`; diff `{ add, remove }` via `PATCH /users/{id}/roles`; Save disabled when diff is empty
-- [ ] `src/features/roles/types.ts` -- `RoleResponse`, `RoleRequest`, `UpdateRolePermissionsRequest`
-- [ ] `src/features/roles/service.ts` -- `getAll`, `create`, `update`, `delete`, `updatePermissions`
-- [ ] `src/features/roles/composables/useRoles.ts`
-- [ ] `src/features/roles/composables/useRoleMutations.ts`
-- [ ] `src/features/roles/views/RolesView.vue` -- paginated table; create/edit; delete; "Manage permissions" dialog; 422 on delete shown in `v-alert`
-- [ ] `src/features/roles/dialogs/RoleFormDialog.vue`
-- [ ] `src/features/roles/dialogs/ManagePermissionsDialog.vue` -- all permissions as `v-checkbox`; diff via `PATCH /roles/{roleId}/permissions`
-- [ ] `src/features/permissions/types.ts`
-- [ ] `src/features/permissions/service.ts`
-- [ ] `src/features/permissions/composables/usePermissions.ts`
-- [ ] `src/features/permissions/composables/usePermissionMutations.ts`
-- [ ] `src/features/permissions/views/PermissionsView.vue`
-- [ ] `src/features/permissions/dialogs/PermissionFormDialog.vue`
-- [ ] `src/features/rbac/rbac.routes.ts` -- routes with `role('ADMIN')` guard in `meta`
-- [ ] Tests: `ManageRolesDialog` diff logic and PATCH payload, own-account lock disabled, 422 display on delete, guard redirect
+- [x] `src/features/users/types.ts` -- `UserResponse`, `UpdateProfileRequest`, `UpdateUserRolesRequest`
+- [x] `src/features/users/service.ts` -- `getAll`, `getById`, `update`, `delete`, `lock`, `unlock`, `updateRoles`
+- [x] `src/features/users/composables/useUsers.ts` -- `useQuery` wrappers
+- [x] `src/features/users/composables/useUserMutations.ts` -- `useMutation` wrappers
+- [x] `src/features/users/views/UsersView.vue` -- paginated table; lock/unlock; delete with confirm; `v-role` gating; cannot lock own account
+- [x] `src/features/users/dialogs/EditUserDialog.vue` -- username + email; maps 422
+- [x] `src/features/users/dialogs/ManageRolesDialog.vue` -- current roles from `GET /users/{id}`; all roles as `v-checkbox`; diff `{ add, remove }` via `PATCH /users/{id}/roles`; Save disabled when diff is empty
+- [x] `src/features/roles/types.ts` -- `RoleResponse`, `RoleRequest`, `UpdateRolePermissionsRequest`
+- [x] `src/features/roles/service.ts` -- `getAll`, `create`, `update`, `delete`, `updatePermissions`
+- [x] `src/features/roles/composables/useRoles.ts`
+- [x] `src/features/roles/composables/useRoleMutations.ts`
+- [x] `src/features/roles/views/RolesView.vue` -- paginated table; create/edit; delete; "Manage permissions" dialog; 422 on delete shown in `v-alert`
+- [x] `src/features/roles/dialogs/RoleFormDialog.vue`
+- [x] `src/features/roles/dialogs/ManagePermissionsDialog.vue` -- all permissions as `v-checkbox`; diff via `PATCH /roles/{roleId}/permissions`
+- [x] `src/features/permissions/types.ts`
+- [x] `src/features/permissions/service.ts`
+- [x] `src/features/permissions/composables/usePermissions.ts`
+- [x] `src/features/permissions/composables/usePermissionMutations.ts`
+- [x] `src/features/permissions/views/PermissionsView.vue`
+- [x] `src/features/permissions/dialogs/PermissionFormDialog.vue`
+- [x] `src/features/rbac/rbac.routes.ts` -- routes with `role('ADMIN')` guard in `meta`
+- [x] Tests: `ManageRolesDialog` diff logic and PATCH payload, own-account lock disabled, 422 display on delete, guard redirect
 
 ## feature/categories
 
