@@ -73,15 +73,23 @@ describe('v-role directive', () => {
     expect(view.queryByTestId('role-action')).toBeNull()
 
     store.setToken(createToken(['ADMIN']))
-    await view.rerender({ revision: 1 })
-
     expect(view.getByTestId('role-action').textContent).toBe('Admin action')
     expect(view.getByTestId('before').nextElementSibling).toBe(view.getByTestId('role-action'))
     expect(view.getByTestId('role-action').nextElementSibling).toBe(view.getByTestId('after'))
 
     store.clearToken()
-    await view.rerender({ revision: 2 })
-
     expect(view.queryByTestId('role-action')).toBeNull()
+  })
+
+  it('removes its anchor and stops reacting after unmount', () => {
+    const store = useAuthStore(pinia)
+    const view = render(RoleHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
+    const host = view.getByTestId('before').parentElement
+
+    view.unmount()
+    store.setToken(createToken(['ADMIN']))
+
+    expect(host?.querySelector('[data-testid="role-action"]')).toBeNull()
+    expect(Array.from(host?.childNodes ?? []).some((node) => node.nodeType === Node.COMMENT_NODE)).toBe(false)
   })
 })
