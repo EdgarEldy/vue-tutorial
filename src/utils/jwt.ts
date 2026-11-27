@@ -5,7 +5,7 @@ export interface JwtClaims {
   sub?: string
   roles: string[]
   permissions: string[]
-  exp?: number
+  exp: number
   jti?: string
 }
 
@@ -59,7 +59,7 @@ export function decodeJwt(token: string): JwtClaims | null {
     )
     if (roleNames.length !== roles.length || permissionNames.length !== permissions.length) return null
 
-    if (parsed.exp !== undefined && typeof parsed.exp !== 'number') return null
+    if (typeof parsed.exp !== 'number') return null
     if (parsed.sub !== undefined && typeof parsed.sub !== 'string') return null
     if (parsed.jti !== undefined && typeof parsed.jti !== 'string') return null
 
@@ -67,7 +67,7 @@ export function decodeJwt(token: string): JwtClaims | null {
       sub: optionalString(parsed.sub),
       roles: roleNames,
       permissions: permissionNames,
-      exp: typeof parsed.exp === 'number' ? parsed.exp : undefined,
+      exp: parsed.exp,
       jti: optionalString(parsed.jti),
     }
   } catch {
