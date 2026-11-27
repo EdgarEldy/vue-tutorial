@@ -13,6 +13,9 @@ onMounted(async () => {
 
 <template>
   <v-app>
+    <v-alert v-if="authStore.storageError" type="error" variant="tonal">
+      Browser storage is unavailable. Old credentials may remain; clear this site's storage.
+    </v-alert>
     <v-alert v-if="verificationFailed" type="error" variant="tonal" closable>
       Unable to verify your session. Please sign in again.
     </v-alert>
