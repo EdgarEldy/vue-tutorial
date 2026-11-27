@@ -44,7 +44,14 @@ async function redirectAfterUnauthenticated(error: AxiosError<unknown>): Promise
     import('@/stores/auth'),
     import('@/router'),
   ])
-  useAuthStore().clearToken()
+  const authStore = useAuthStore()
+  const requestAuthorization = error.config?.headers?.get('Authorization')
+  if (
+    typeof requestAuthorization === 'string' &&
+    requestAuthorization.startsWith('Bearer ') &&
+    requestAuthorization !== `Bearer ${authStore.token}`
+  ) return
+  authStore.clearToken()
   const returnUrl = router.currentRoute.value.fullPath
   await router.push({ path: '/login', query: { returnUrl } })
 }
