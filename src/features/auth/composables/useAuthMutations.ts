@@ -15,7 +15,7 @@ export interface ResetPasswordVariables {
  */
 export function useLoginMutation() {
   // useMutation exposes reactive pending and error state for each form submission.
-  return useMutation({ mutationFn: authService.login })
+  return useMutation({ mutationFn: authService.login, gcTime: 0 })
 }
 
 /**
@@ -23,7 +23,7 @@ export function useLoginMutation() {
  * @returns A Vue Query mutation for creating a disabled account.
  */
 export function useRegisterMutation() {
-  return useMutation({ mutationFn: authService.register })
+  return useMutation({ mutationFn: authService.register, gcTime: 0 })
 }
 
 /**
@@ -31,7 +31,7 @@ export function useRegisterMutation() {
  * @returns A Vue Query mutation for activating an account.
  */
 export function useActivateAccountMutation() {
-  return useMutation({ mutationFn: authService.activateAccount })
+  return useMutation({ mutationFn: authService.activateAccount, gcTime: 0 })
 }
 
 /**
@@ -57,6 +57,7 @@ export function useForgotPasswordMutation() {
  */
 export function useResetPasswordMutation() {
   return useMutation({
+    gcTime: 0,
     mutationFn: ({ token, request }: ResetPasswordVariables) =>
       authService.resetPassword(token, request),
   })
