@@ -32,7 +32,7 @@ function setup(roles: string[] = ['ADMIN']) {
 }
 
 describe('usePermissions', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => localStorage.clear())
   afterEach(() => { cleanup(); server.resetHandlers() })
