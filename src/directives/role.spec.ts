@@ -39,28 +39,31 @@ const RoleHost = defineComponent({
 })
 
 describe('v-role directive', () => {
+  let pinia: ReturnType<typeof createPinia>
+
   beforeEach(() => {
-    setActivePinia(createPinia())
+    pinia = createPinia()
+    setActivePinia(pinia)
     window.localStorage.clear()
   })
 
   it('hides an element when the user does not have the requested role', () => {
-    const view = render(RoleHost, { props: { revision: 0 } })
+    const view = render(RoleHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
 
     expect(view.queryByTestId('role-action')).toBeNull()
   })
 
   it('shows an element when the user has the requested role', () => {
-    useAuthStore().setToken(createToken(['ADMIN']))
+    useAuthStore(pinia).setToken(createToken(['ADMIN']))
 
-    const view = render(RoleHost, { props: { revision: 0 } })
+    const view = render(RoleHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
 
     expect(view.getByTestId('role-action').textContent).toBe('Admin action')
   })
 
   it('restores a hidden element in place when the role becomes available', async () => {
-    const store = useAuthStore()
-    const view = render(RoleHost, { props: { revision: 0 } })
+    const store = useAuthStore(pinia)
+    const view = render(RoleHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
 
     expect(view.queryByTestId('role-action')).toBeNull()
 
