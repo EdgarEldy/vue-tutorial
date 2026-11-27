@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { AppError } from '@/types/api'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { useRoles } from '@/features/roles/composables/useRoles'
@@ -22,22 +22,22 @@ const initialized = ref(false)
 const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 
-watch(id, () => {
+// Reload detail on every opening; cached data alone may describe an old assignment.
+watch(id, async userId => {
   initialized.value = false
   selected.value = []
   initial.value = []
   message.value = ''
   errorKind.value = null
-}, { flush: 'sync' })
-
-// Initialize once per opening: a background refetch must not erase the user's draft.
-watch([user, id], ([detail, userId]) => {
-  if (!initialized.value && detail && userId === detail.id) {
+  if (userId === null) return
+  await nextTick()
+  const { data: detail, isSuccess } = await refetchUser()
+  if (isSuccess && id.value === userId && detail?.id === userId) {
     initial.value = detail.roles.map(role => role.id)
     selected.value = [...initial.value]
     initialized.value = true
   }
-}, { immediate: true })
+}, { flush: 'sync', immediate: true })
 
 // Sets calculate only the changes, never an entire replacement assignment list.
 const diff = computed(() => {
@@ -81,7 +81,13 @@ async function save(): Promise<void> {
 async function reload(): Promise<void> {
   initialized.value = false
   message.value = ''
-  await refetchUser()
+  const userId = id.value
+  const { data: detail, isSuccess } = await refetchUser()
+  if (isSuccess && userId !== null && id.value === userId && detail?.id === userId) {
+    initial.value = detail.roles.map(role => role.id)
+    selected.value = [...initial.value]
+    initialized.value = true
+  }
 }
 </script>
 
@@ -98,7 +104,7 @@ async function reload(): Promise<void> {
         <v-progress-linear v-if="userLoading || rolesLoading" indeterminate color="primary" />
         <v-alert v-else-if="userError || rolesError" type="error" variant="tonal">
           Unable to load roles or user.
-          <v-btn variant="text" @click="refetchUser(); refetchRoles()">Retry</v-btn>
+          <v-btn variant="text" @click="reload(); refetchRoles()">Retry</v-btn>
         </v-alert>
         <template v-else>
           <p v-if="!roles?.content.length">No roles available.</p>
