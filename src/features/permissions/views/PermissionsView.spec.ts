@@ -51,6 +51,7 @@ describe('PermissionsView', () => {
     }))
     const view = setup()
     await view.findByText('Unable to load permissions.')
+    expect(view.queryByText('No permissions found.')).toBeNull()
     await fireEvent.click(view.getByRole('button', { name: /retry/i }))
     await view.findByText('PRODUCT:READ')
   })
@@ -73,15 +74,27 @@ describe('PermissionsView', () => {
 
   it('requests the next server page from the table paginator', async () => {
     const pages: string[] = []
-    server.use(http.get('*/api/v1/permissions', ({ request }) => {
-      const current = new URL(request.url).searchParams.get('page') ?? ''
-      if (new URL(request.url).searchParams.get('size') === '10') pages.push(current)
-      return HttpResponse.json({ success: true, data: { ...page([permission]), page: Number(current), totalElements: 21, totalPages: 3 } })
+    let release: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    server.use(http.get('*/api/v1/permissions', async ({ request }) => {
+      const url = new URL(request.url)
+      const current = url.searchParams.get('page') ?? ''
+      if (url.searchParams.get('size') === '10') {
+        pages.push(current)
+        if (current === '1') await pending
+      }
+      const row = current === '1' ? { ...permission, id: 13, resource: 'ORDER' } : permission
+      return HttpResponse.json({ success: true, data: { ...page([row]), page: Number(current), totalElements: 21, totalPages: 3 } })
     }))
     const view = setup()
     await view.findByText('PRODUCT:READ')
     await fireEvent.click(view.getByRole('button', { name: /next page/i }))
     await waitFor(() => expect(pages).toContain('1'))
+    expect(view.getByText('21 permissions total')).toBeTruthy()
+    release?.()
+    await view.findByText('ORDER:READ')
+    expect(view.queryByText('PRODUCT:READ')).toBeNull()
+    expect(view.container.textContent).toMatch(/11\s*[-–]\s*20\s+of\s+21/)
   })
 
   it('hides admin actions for a non-admin session', async () => {
