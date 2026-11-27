@@ -1,7 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient, type UseMutationReturnType } from '@tanstack/vue-query'
 import { useAuthStore } from '@/stores/auth'
 import * as usersService from '../service'
-import type { UpdateProfileRequest, UpdateUserRolesRequest } from '../types'
+import type { UpdateProfileRequest, UpdateUserRolesRequest, UserResponse } from '../types'
+
+type UserMutation<Result, Variables> = UseMutationReturnType<Result, Error, Variables, { sessionId: string | undefined }>
 
 /** Identifies the user and editable fields for a profile update. */
 export interface UserUpdateVariables {
@@ -45,7 +47,7 @@ function useUserMutation<Variables, Result>(mutationFn: (variables: Variables) =
  * Exposes an administrative profile update without handling UI errors in the service.
  * @returns A mutation accepting the user ID and editable profile fields.
  */
-export function useUpdateUserMutation() {
+export function useUpdateUserMutation(): UserMutation<UserResponse, UserUpdateVariables> {
   return useUserMutation(({ id, request }: UserUpdateVariables) => usersService.update(id, request))
 }
 
@@ -53,7 +55,7 @@ export function useUpdateUserMutation() {
  * Exposes user deletion and refreshes the affected session's cached users on success.
  * @returns A mutation accepting the user ID.
  */
-export function useDeleteUserMutation() {
+export function useDeleteUserMutation(): UserMutation<void, number> {
   return useUserMutation(usersService.delete)
 }
 
@@ -61,7 +63,7 @@ export function useDeleteUserMutation() {
  * Exposes account locking; the server remains authoritative about self-locking.
  * @returns A mutation accepting the user ID.
  */
-export function useLockUserMutation() {
+export function useLockUserMutation(): UserMutation<UserResponse, number> {
   return useUserMutation(usersService.lock)
 }
 
@@ -69,7 +71,7 @@ export function useLockUserMutation() {
  * Exposes account unlocking and refreshes cached user data after success.
  * @returns A mutation accepting the user ID.
  */
-export function useUnlockUserMutation() {
+export function useUnlockUserMutation(): UserMutation<UserResponse, number> {
   return useUserMutation(usersService.unlock)
 }
 
@@ -77,6 +79,6 @@ export function useUnlockUserMutation() {
  * Exposes role assignment updates without converting the diff into a replacement list.
  * @returns A mutation accepting the user ID and the caller's add/remove diff.
  */
-export function useUpdateUserRolesMutation() {
+export function useUpdateUserRolesMutation(): UserMutation<UserResponse, UserRolesVariables> {
   return useUserMutation(({ id, request }: UserRolesVariables) => usersService.updateRoles(id, request))
 }
