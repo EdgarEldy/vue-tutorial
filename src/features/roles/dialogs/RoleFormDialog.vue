@@ -58,35 +58,36 @@ async function submit(): Promise<void> {
         return
       }
 
-      /**
-       * Reloads the role list after a conflict because no role detail endpoint is documented.
-       * @returns A promise that settles after the reload request.
-       */
-      async function reload(): Promise<void> {
-        const roleId = props.role?.id
-        if (roleId === undefined) {
-          message.value = ''
-          errorKind.value = null
-          return
-        }
-        const { data, isSuccess } = await refetchRoles()
-        const latest = data?.content.find(role => role.id === roleId)
-        if (!isSuccess || !latest || props.role?.id !== roleId) {
-          message.value = 'Unable to reload the role. Please try again.'
-          return
-        }
-        values.role_name = latest.role_name
-        fieldErrors.value = {}
-        message.value = ''
-        errorKind.value = null
-        form.value?.resetValidation()
-      }
       if (error.kind === 'UNAUTHENTICATED') return
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
       message.value = ['SERVER', 'NETWORK'].includes(error.kind) ? 'Unable to save. Please try again.' : error.message
     } else message.value = 'Unable to save. Please try again.'
   }
+}
+
+/**
+ * Reloads the role list after a conflict because no role detail endpoint is documented.
+ * @returns A promise that settles after the reload request.
+ */
+async function reload(): Promise<void> {
+  const roleId = props.role?.id
+  if (roleId === undefined) {
+    message.value = ''
+    errorKind.value = null
+    return
+  }
+  const { data, isSuccess } = await refetchRoles()
+  const latest = data?.content.find(role => role.id === roleId)
+  if (!isSuccess || !latest || props.role?.id !== roleId) {
+    message.value = 'Unable to reload the role. Please try again.'
+    return
+  }
+  values.role_name = latest.role_name
+  fieldErrors.value = {}
+  message.value = ''
+  errorKind.value = null
+  form.value?.resetValidation()
 }
 </script>
 
