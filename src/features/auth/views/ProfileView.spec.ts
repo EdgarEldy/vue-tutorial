@@ -51,6 +51,30 @@ describe('ProfileView', () => {
     expect(view.getByRole('button', { name: 'Edit' })).toBeTruthy()
   })
 
+  it('shows the remaining profile information when the first name is null', async () => {
+    server.use(http.get('*/api/v1/auth/me', () => HttpResponse.json({
+      success: true, data: { ...user, first_name: null },
+    })))
+    const view = setup()
+
+    await view.findByText('Your profile is missing a first or last name.')
+    expect(view.getByRole('heading', { name: 'Lee' })).toBeTruthy()
+    expect(view.getByText('L')).toBeTruthy()
+    expect((view.getByLabelText('Username') as HTMLInputElement).value).toBe('alex')
+    expect(view.getByText('PRODUCT:READ')).toBeTruthy()
+  })
+
+  it('uses the username when both names are missing', async () => {
+    server.use(http.get('*/api/v1/auth/me', () => HttpResponse.json({
+      success: true, data: { ...user, first_name: null, last_name: null },
+    })))
+    const view = setup()
+
+    await view.findByText('Your profile is missing a first or last name.')
+    expect(view.getByRole('heading', { name: 'alex' })).toBeTruthy()
+    expect(view.getByText('A')).toBeTruthy()
+  })
+
   it('shows an error and retries the profile request', async () => {
     let calls = 0
     server.use(http.get('*/api/v1/auth/me', () => {
