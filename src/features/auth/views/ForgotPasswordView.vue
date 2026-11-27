@@ -41,8 +41,8 @@ async function submit(): Promise<void> {
   <main class="auth-page">
     <v-card class="auth-card" theme="dark" variant="flat" rounded="xl">
       <div class="brand"><v-avatar color="primary" rounded="lg" size="48"><v-icon icon="mdi-cart-outline" /></v-avatar><strong>ShopAdmin</strong></div>
-      <h1>Forgot password?</h1>
-      <p class="subtitle">Enter your email to request a reset link</p>
+      <h1>Reset password</h1>
+      <p class="subtitle">Enter your email and we'll send you a reset link</p>
       <v-alert v-if="sent" type="success" variant="tonal">If an account exists for this email, a reset link has been sent.</v-alert>
       <template v-else>
         <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-5">{{ errorMessage }}</v-alert>
