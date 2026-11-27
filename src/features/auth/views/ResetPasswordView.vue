@@ -4,12 +4,15 @@ import { useRoute, useRouter } from 'vue-router'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
 import { AppError } from '@/types/api'
+import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle.vue'
 import { useResetPasswordMutation } from '../composables/useAuthMutations'
 
 const schema = z.object({ new_password: z.string().min(1), confirm_password: z.string().min(1) })
 type FormValues = z.infer<typeof schema>
 const values = reactive<FormValues>({ new_password: '', confirm_password: '' })
 const form = ref<VForm>()
+const passwordVisible = ref(false)
+const confirmPasswordVisible = ref(false)
 const fieldErrors = ref<Record<string, string>>({})
 const errorMessage = ref('')
 const route = useRoute()
@@ -57,8 +60,16 @@ async function submit(): Promise<void> {
       <p class="subtitle">Choose a new password for your account</p>
       <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-5">{{ errorMessage }}</v-alert>
       <v-form ref="form" @submit.prevent="submit">
-        <v-text-field v-model="values.new_password" label="New password" type="password" autocomplete="new-password" variant="outlined" :rules="rules.new_password" :error-messages="fieldErrors.new_password" />
-        <v-text-field v-model="values.confirm_password" label="Confirm password" type="password" autocomplete="new-password" variant="outlined" :rules="rules.confirm_password" :error-messages="fieldErrors.confirm_password" />
+        <v-text-field v-model="values.new_password" label="New password" :type="passwordVisible ? 'text' : 'password'" autocomplete="new-password" variant="outlined" :rules="rules.new_password" :error-messages="fieldErrors.new_password">
+          <template #append-inner>
+            <PasswordVisibilityToggle :visible="passwordVisible" label="New password" @toggle="passwordVisible = !passwordVisible" />
+          </template>
+        </v-text-field>
+        <v-text-field v-model="values.confirm_password" label="Confirm password" :type="confirmPasswordVisible ? 'text' : 'password'" autocomplete="new-password" variant="outlined" :rules="rules.confirm_password" :error-messages="fieldErrors.confirm_password">
+          <template #append-inner>
+            <PasswordVisibilityToggle :visible="confirmPasswordVisible" label="Confirm password" @toggle="confirmPasswordVisible = !confirmPasswordVisible" />
+          </template>
+        </v-text-field>
         <v-btn type="submit" color="primary" block size="large" :loading="mutation.isPending.value">Reset password</v-btn>
       </v-form>
       <p class="footer"><RouterLink to="/login">Back to sign in</RouterLink></p>
