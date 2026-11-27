@@ -21,6 +21,8 @@ export const useAuthStore = defineStore('auth', () => {
   // ref() keeps the token reactive so authentication state updates trigger Vue renders.
   const token = ref<string | null>(null)
   const claims = ref<JwtClaims | null>(null)
+  let sessionInitialized = false
+  let expiryTimer: ReturnType<typeof setTimeout> | undefined
 
   // computed() derives claims-based values and recalculates only when session state changes.
   const roles = computed(() => claims.value?.roles ?? [])
@@ -36,6 +38,7 @@ export const useAuthStore = defineStore('auth', () => {
    * @returns Nothing; invalid or expired input clears the current session.
    */
   function setToken(accessToken: string): void {
+    sessionInitialized = true
     const decodedClaims = decodeJwt(accessToken)
     if (!decodedClaims || isExpired(decodedClaims)) {
       clearToken()
@@ -44,6 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     token.value = accessToken
     claims.value = decodedClaims
+    scheduleExpiry(decodedClaims.exp)
     try {
       if (typeof window !== 'undefined') {
         window.localStorage.setItem(TOKEN_STORAGE_KEY, accessToken)
@@ -58,6 +62,9 @@ export const useAuthStore = defineStore('auth', () => {
    * @returns Nothing; the store becomes unauthenticated even when storage is unavailable.
    */
   function clearToken(): void {
+    sessionInitialized = true
+    if (expiryTimer !== undefined) clearTimeout(expiryTimer)
+    expiryTimer = undefined
     token.value = null
     claims.value = null
     try {
@@ -86,6 +93,9 @@ export const useAuthStore = defineStore('auth', () => {
    * @returns Nothing; absent, malformed or expired stored credentials leave a clean session.
    */
   function restoreSession(): void {
+    // A prior in-memory decision is authoritative even when storage writes failed.
+    if (sessionInitialized) return
+    sessionInitialized = true
     let storedToken: string | null = null
     try {
       if (typeof window !== 'undefined') {
@@ -116,6 +126,21 @@ export const useAuthStore = defineStore('auth', () => {
    */
   function hasPermission(permission: string): boolean {
     return permissions.value.includes(permission)
+  }
+
+  /**
+   * Invalidates cached computed state at expiration, including for long-lived JWTs.
+   * @param expiry - Expiration as Unix seconds.
+   * @returns Nothing; the timer is replaced when the session changes.
+   */
+  function scheduleExpiry(expiry: number): void {
+    if (expiryTimer !== undefined) clearTimeout(expiryTimer)
+    const remaining = expiry * 1000 - Date.now()
+    // Browsers clamp timeouts above a signed 32-bit integer; reschedule long sessions.
+    expiryTimer = setTimeout(() => {
+      if (Date.now() >= expiry * 1000) clearToken()
+      else scheduleExpiry(expiry)
+    }, Math.min(Math.max(remaining, 0), 2_147_483_647))
   }
 
   return {
