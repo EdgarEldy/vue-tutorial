@@ -41,7 +41,11 @@ describe('PermissionsView', () => {
 
   it('shows an error and retries the list', async () => {
     let calls = 0
-    server.use(http.get('*/api/v1/permissions', () => {
+    server.use(http.get('*/api/v1/permissions', ({ request }) => {
+      // The form's full-list query is independent of the paginated table request.
+      if (new URL(request.url).searchParams.get('size') !== '10') {
+        return HttpResponse.json({ success: true, data: page([permission]) })
+      }
       calls++
       return calls === 1 ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json({ success: true, data: page([permission]) })
     }))
