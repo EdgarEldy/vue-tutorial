@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -32,8 +32,13 @@ function createToken(roles: string[], permissions: string[]): string {
 
 describe('router access guards', () => {
   beforeEach(() => {
+    vi.stubEnv('DEV', false)
     setActivePinia(createPinia())
     window.localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('redirects an unauthenticated route to login with its return URL', () => {
