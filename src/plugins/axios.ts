@@ -28,12 +28,48 @@ function addBearerToken(config: InternalAxiosRequestConfig): InternalAxiosReques
 }
 
 /**
+ * Detects the documented public login request, whose 401 must remain an inline form error.
+ * @param error - The rejected Axios request error.
+ * @returns Whether this is a POST to the login endpoint.
+ */
+function isLoginRequest(error: AxiosError<unknown>): boolean {
+  const requestUrl = error.config?.url ?? ''
+  return error.config?.method?.toLowerCase() === 'post' && requestUrl.endsWith('/auth/login')
+}
+
+/**
+ * Clears a rejected session and redirects to login while preserving the current route.
+ * @param error - The rejected Axios request error.
+ * @returns A promise that settles after the redirect, or immediately for other failures.
+ */
+async function redirectAfterUnauthenticated(error: AxiosError<unknown>): Promise<void> {
+  if (isLoginRequest(error)) return
+
+  // Dynamic imports defer the router/store cycle until the app has finished bootstrapping.
+  const [{ useAuthStore }, { router }] = await Promise.all([
+    import('@/stores/auth'),
+    import('@/router'),
+  ])
+  useAuthStore().clearToken()
+  const returnUrl = router.currentRoute.value.fullPath
+  await router.push({ path: '/login', query: { returnUrl } })
+}
+
+/**
  * Converts transport rejections into AppError instances before feature code receives them.
  * @param error - The rejected Axios request error.
  * @returns A rejected promise containing a normalized AppError.
  */
-function rejectAsAppError(error: AxiosError<unknown>): Promise<never> {
-  return Promise.reject(mapApiError(error))
+async function rejectAsAppError(error: AxiosError<unknown>): Promise<never> {
+  const appError = mapApiError(error)
+  if (appError.kind === 'UNAUTHENTICATED') {
+    try {
+      await redirectAfterUnauthenticated(error)
+    } catch {
+      // Navigation failures must not replace the normalized API error seen by the caller.
+    }
+  }
+  throw appError
 }
 
 /**
