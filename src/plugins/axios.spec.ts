@@ -8,6 +8,7 @@ import { api, publicApi } from './axios'
 function createToken(subject: string): string {
   const payload = btoa(JSON.stringify({
     sub: subject,
+    jti: 'session',
     roles: [],
     permissions: [],
     exp: Math.floor(Date.now() / 1000) + 3600,
