@@ -169,4 +169,35 @@ describe('Axios authentication clients', () => {
     expect(useAuthStore().token).toBe(token)
     expect(navigate).not.toHaveBeenCalled()
   })
+
+  it('sends the original logout token without clearing a later session on 401', async () => {
+    const { router } = await import('@/router')
+    const navigate = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const store = useAuthStore()
+    const original = store.token
+    let releaseResponse = () => {}
+    let markReceived = () => {}
+    const received = new Promise<void>((resolve) => { markReceived = resolve })
+    const responseReady = new Promise<void>((resolve) => { releaseResponse = resolve })
+    let authorization: string | null = null
+    server.use(http.post('*/api/v1/auth/logout', async ({ request }) => {
+      authorization = request.headers.get('authorization')
+      markReceived()
+      await responseReady
+      return new HttpResponse(null, { status: 401 })
+    }))
+
+    const logout = store.logout()
+    expect(store.token).toBeNull()
+    await received
+    expect(authorization).toBe(`Bearer ${original}`)
+    const replacement = createToken('replacement')
+    store.setToken(replacement)
+    releaseResponse()
+    await logout
+
+    expect(store.token).toBe(replacement)
+    expect(navigate).not.toHaveBeenCalled()
+  })
 })
