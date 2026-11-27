@@ -46,6 +46,9 @@ async function submit(): Promise<void> {
       fieldErrors.value = error.fieldErrors ?? {}
       errorMessage.value = error.message
     } else errorMessage.value = 'Unable to create your account. Please try again.'
+  } finally {
+    // Release mutation variables containing the submitted passwords.
+    mutation.reset()
   }
 }
 </script>
