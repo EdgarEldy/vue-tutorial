@@ -54,6 +54,18 @@ describe('auth store', () => {
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
   })
 
+  it('clears the storage warning once a removal succeeds', () => {
+    const store = useAuthStore()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const remove = vi.spyOn(Storage.prototype, 'removeItem')
+    remove.mockImplementationOnce(() => { throw new Error('blocked') })
+
+    store.clearToken()
+    expect(store.storageError).toBe(true)
+    store.clearToken()
+    expect(store.storageError).toBe(false)
+  })
+
   it.each([true, false])('clears the session after logout succeeds or fails (%s)', async (success) => {
     const store = useAuthStore()
     store.setToken(createToken())
