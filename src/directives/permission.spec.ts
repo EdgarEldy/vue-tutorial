@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { render } from '@testing-library/vue'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { cleanup, render } from '@testing-library/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, withDirectives } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -45,6 +45,10 @@ describe('v-permission directive', () => {
     pinia = createPinia()
     setActivePinia(pinia)
     window.localStorage.clear()
+  })
+
+  afterEach(() => {
+    cleanup()
   })
 
   it('hides an element when the permission is absent', () => {
