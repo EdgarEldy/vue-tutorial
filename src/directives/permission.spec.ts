@@ -1,0 +1,79 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { render } from '@testing-library/vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { defineComponent, h, withDirectives } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { permissionDirective } from './permission'
+
+function createToken(permissions: string[]): string {
+  const encodedPayload = btoa(
+    JSON.stringify({
+      sub: 'alex',
+      roles: [],
+      permissions,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    }),
+  )
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+
+  return `header.${encodedPayload}.signature`
+}
+
+const PermissionHost = defineComponent({
+  props: {
+    revision: { type: Number, required: true },
+  },
+  setup(props) {
+    return () =>
+      h('div', { 'data-revision': props.revision }, [
+        h('span', { 'data-testid': 'before' }, 'Before'),
+        withDirectives(
+          h('button', { 'data-testid': 'permission-action' }, 'Read products'),
+          [[permissionDirective, 'PRODUCT:READ']],
+        ),
+        h('span', { 'data-testid': 'after' }, 'After'),
+      ])
+  },
+})
+
+describe('v-permission directive', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    window.localStorage.clear()
+  })
+
+  it('hides an element when the permission is absent', () => {
+    const view = render(PermissionHost, { props: { revision: 0 } })
+
+    expect(view.queryByTestId('permission-action')).toBeNull()
+  })
+
+  it('shows an element when the permission is present', () => {
+    useAuthStore().setToken(createToken(['PRODUCT:READ']))
+
+    const view = render(PermissionHost, { props: { revision: 0 } })
+
+    expect(view.getByTestId('permission-action').textContent).toBe('Read products')
+  })
+
+  it('restores a hidden element in place when the permission is granted', async () => {
+    const store = useAuthStore()
+    const view = render(PermissionHost, { props: { revision: 0 } })
+
+    expect(view.queryByTestId('permission-action')).toBeNull()
+
+    store.setToken(createToken(['PRODUCT:READ']))
+    await view.rerender({ revision: 1 })
+
+    const action = view.getByTestId('permission-action')
+    expect(view.getByTestId('before').nextElementSibling).toBe(action)
+    expect(action.nextElementSibling).toBe(view.getByTestId('after'))
+
+    store.clearToken()
+    await view.rerender({ revision: 2 })
+
+    expect(view.queryByTestId('permission-action')).toBeNull()
+  })
+})
