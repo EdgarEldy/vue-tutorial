@@ -22,7 +22,13 @@ const editing = ref(false)
     <v-alert v-else-if="!data" type="info" variant="tonal">Profile information is unavailable.</v-alert>
     <div v-else class="profile-grid">
       <v-card variant="flat" class="profile-card">
-        <div class="card-heading"><h2>Personal info</h2><v-btn variant="outlined" color="primary" @click="editing = true">Edit</v-btn></div>
+        <div class="card-heading">
+          <h2>Personal info</h2>
+          <v-btn v-if="auth.isAdmin" variant="outlined" color="primary" @click="editing = true">Edit</v-btn>
+        </div>
+        <p v-if="!auth.isAdmin" class="profile-edit-notice">
+          Only administrators can edit profile information.
+        </p>
         <v-divider />
         <v-card-text>
           <div class="identity">
@@ -61,5 +67,6 @@ const editing = ref(false)
 .identity { display: flex; align-items: center; gap: 20px; margin: 12px 0 28px; }
 .identity h3 { font-size: 1.25rem; }
 .identity p { opacity: 0.7; }
+.profile-edit-notice { margin: 0 24px 16px; color: rgba(var(--v-theme-on-surface), 0.68); }
 @media (max-width: 760px) { .profile-grid { grid-template-columns: 1fr; } }
 </style>
