@@ -10,12 +10,12 @@ import ProfileView from './ProfileView.vue'
 
 const server = setupServer()
 const user = { id: 12, first_name: 'Alex', last_name: 'Lee', username: 'alex', email: 'alex@example.com', enabled: true, account_locked: false, roles: [] }
-const token = () => `header.${btoa(JSON.stringify({ sub: 'alex', jti: 'profile', roles: ['ADMIN'], permissions: ['PRODUCT:READ'], exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`
+const token = (roles: string[] = ['ADMIN']) => `header.${btoa(JSON.stringify({ sub: 'alex', jti: 'profile', roles, permissions: ['PRODUCT:READ'], exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`
 
-function setup() {
+function setup(roles: string[] = ['ADMIN']) {
   const pinia = createPinia()
   setActivePinia(pinia)
-  useAuthStore().setToken(token())
+  useAuthStore().setToken(token(roles))
   return render(ProfileView, { global: { plugins: [
     pinia, [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
     createVuetify({ components }),
@@ -80,5 +80,16 @@ describe('ProfileView', () => {
     const dialog = await screen.findByRole('dialog')
     expect((within(dialog).getByLabelText('Username') as HTMLInputElement).value).toBe('alex')
     expect((within(dialog).getByLabelText('Email') as HTMLInputElement).value).toBe('alex@example.com')
+  })
+
+  it('keeps profile reads available but hides the admin-only edit action', async () => {
+    server.use(http.get('*/api/v1/auth/me', () => HttpResponse.json({ success: true, data: user })))
+    const view = setup([])
+
+    await view.findByText('Alex Lee')
+
+    expect(view.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(view.getByText('Only administrators can edit profile information.')).toBeTruthy()
+    expect((view.getByLabelText('Username') as HTMLInputElement).value).toBe('alex')
   })
 })
