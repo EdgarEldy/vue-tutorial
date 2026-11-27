@@ -39,28 +39,31 @@ const PermissionHost = defineComponent({
 })
 
 describe('v-permission directive', () => {
+  let pinia: ReturnType<typeof createPinia>
+
   beforeEach(() => {
-    setActivePinia(createPinia())
+    pinia = createPinia()
+    setActivePinia(pinia)
     window.localStorage.clear()
   })
 
   it('hides an element when the permission is absent', () => {
-    const view = render(PermissionHost, { props: { revision: 0 } })
+    const view = render(PermissionHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
 
     expect(view.queryByTestId('permission-action')).toBeNull()
   })
 
   it('shows an element when the permission is present', () => {
-    useAuthStore().setToken(createToken(['PRODUCT:READ']))
+    useAuthStore(pinia).setToken(createToken(['PRODUCT:READ']))
 
-    const view = render(PermissionHost, { props: { revision: 0 } })
+    const view = render(PermissionHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
 
     expect(view.getByTestId('permission-action').textContent).toBe('Read products')
   })
 
   it('restores a hidden element in place when the permission is granted', async () => {
-    const store = useAuthStore()
-    const view = render(PermissionHost, { props: { revision: 0 } })
+    const store = useAuthStore(pinia)
+    const view = render(PermissionHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
 
     expect(view.queryByTestId('permission-action')).toBeNull()
 
