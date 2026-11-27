@@ -19,12 +19,13 @@ const routes: RouteRecordRaw[] = [
         path: 'categories',
         name: 'categories',
         component: () => import('@/components/layout/NotFound.vue'),
+        meta: { requiresAuth: false },
       },
       {
         path: 'products',
         name: 'products',
         component: () => import('@/components/layout/NotFound.vue'),
-        meta: { permission: 'PRODUCT:READ' },
+        meta: { requiresAuth: false },
       },
       {
         path: 'customers',
