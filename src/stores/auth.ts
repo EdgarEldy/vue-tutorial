@@ -73,7 +73,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     const selectedMode = remember ? 'localStorage' : 'sessionStorage'
-    if (!remember && storageMode === 'localStorage' && token.value) {
+    if (remember && storageMode === 'sessionStorage' && token.value) {
       pendingRemovals.push({ mode: storageMode, token: token.value })
     }
     token.value = accessToken
@@ -83,19 +83,17 @@ export const useAuthStore = defineStore('auth', () => {
     if (typeof window !== 'undefined') {
       let failed = false
       try {
-        if (remember) {
-          window.sessionStorage.removeItem(TOKEN_STORAGE_KEY)
-          window.sessionStorage.removeItem(SUPPRESS_PERSISTENT_KEY)
-        } else {
-          // Suppress persistent fallback in this tab without deleting a different account.
-          window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, '1')
-        }
+        // Never restore stale credentials if a subsequent storage write fails.
+        window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, 'signed-out')
       } catch {
         failed = true
         console.error('Unable to update tab session settings; stored credentials may be stale.')
       }
       try {
         window[selectedMode].setItem(TOKEN_STORAGE_KEY, accessToken)
+        if (!failed) {
+          window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, remember ? 'persistent' : 'temporary')
+        }
       } catch {
         failed = true
         console.error('Unable to persist the current session; stored credentials may be stale.')
@@ -125,7 +123,7 @@ export const useAuthStore = defineStore('auth', () => {
       let failed = !removePendingTokens()
       try {
         // Do not fall back to another tab's persistent account after this tab signs out.
-        window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, '1')
+        window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, 'signed-out')
       } catch {
         failed = true
         console.error('Unable to prevent persistent session restoration in this tab.')
@@ -164,9 +162,11 @@ export const useAuthStore = defineStore('auth', () => {
     let remember = true
     try {
       if (typeof window !== 'undefined') {
-        storedToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
+        const mode = window.sessionStorage.getItem(SUPPRESS_PERSISTENT_KEY)
+        if (mode === 'signed-out') return
+        if (mode !== 'persistent') storedToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
         if (storedToken) remember = false
-        else if (!window.sessionStorage.getItem(SUPPRESS_PERSISTENT_KEY)) {
+        else if (mode !== 'temporary' && mode !== '1') {
           storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY)
         }
       }
