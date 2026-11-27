@@ -10,7 +10,7 @@ const TOKEN_STORAGE_KEY = 'vue-tutorial-token'
  * @returns Whether a known expiration is at or before the current time.
  */
 function isExpired(claims: JwtClaims): boolean {
-  return typeof claims.exp === 'number' && claims.exp <= Math.floor(Date.now() / 1000)
+  return claims.exp <= Math.floor(Date.now() / 1000)
 }
 
 /**
