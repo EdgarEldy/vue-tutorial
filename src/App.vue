@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useSnackbar } from '@/composables/useSnackbar'
 
 const authStore = useAuthStore()
+const router = useRouter()
 const verificationStatus = ref<'idle' | 'valid' | 'unauthenticated' | 'unavailable'>('idle')
 const { visible: snackbarVisible, message: snackbarMessage, color: snackbarColor } = useSnackbar()
 
 /**
- * Verifies a restored session and keeps retryable transport failures visible.
+ * Verifies restored credentials before displaying routes and redirects failed sessions.
  * @returns A promise that settles after verification.
  */
 async function verifySession(): Promise<void> {
-  verificationStatus.value = await authStore.verifyRestoredSession()
+  await router.isReady()
+  const result = await authStore.verifyRestoredSession()
+  if (!authStore.isAuthenticated && router.currentRoute.value.meta.requiresAuth) {
+    await router.replace({ path: '/login', query: { returnUrl: router.currentRoute.value.fullPath } })
+  }
+  verificationStatus.value = result
 }
 
 // onMounted runs in the browser after the app is installed, making localStorage restoration safe.
@@ -27,10 +34,9 @@ onMounted(async () => {
       Browser storage is unavailable. Old credentials may remain; clear this site's storage.
     </v-alert>
     <v-alert v-if="verificationStatus === 'unavailable'" type="error" variant="tonal" closable>
-      <span>Unable to verify your session. Check your connection and try again.</span>
-      <v-btn variant="outlined" class="ml-3" @click="verifySession">Retry</v-btn>
+      Unable to verify your session. Please sign in again.
     </v-alert>
-    <RouterView />
+    <RouterView v-if="verificationStatus !== 'idle'" />
     <v-snackbar v-model="snackbarVisible" :color="snackbarColor">{{ snackbarMessage }}</v-snackbar>
   </v-app>
 </template>
