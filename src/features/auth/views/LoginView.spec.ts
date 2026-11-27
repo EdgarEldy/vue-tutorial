@@ -31,7 +31,7 @@ async function setup(path = '/login?returnUrl=%2Fprofile%3Ftab%3Ddetails') {
 }
 
 describe('LoginView', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => {
     localStorage.clear()
