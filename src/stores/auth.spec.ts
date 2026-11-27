@@ -102,9 +102,11 @@ describe('auth store', () => {
     expect(store.storageError).toBe(false)
   })
 
-  it.each([true, false])('clears the session after logout succeeds or fails (%s)', async (success) => {
+  it.each([
+    [true, true], [true, false], [false, true], [false, false],
+  ])('clears both storage locations after logout (remember: %s, success: %s)', async (remember, success) => {
     const store = useAuthStore()
-    store.setToken(createToken())
+    store.setToken(createToken(), remember)
     const post = vi.spyOn(api, 'post')
     if (success) post.mockResolvedValue({ data: null })
     else post.mockRejectedValue(new Error('offline'))
@@ -114,6 +116,7 @@ describe('auth store', () => {
     expect(post).toHaveBeenCalledWith('/auth/logout')
     expect(store.token).toBeNull()
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+    expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
   })
 
   it('does not authenticate an expired token', () => {
