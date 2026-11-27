@@ -23,7 +23,18 @@ describe('mapApiError', () => {
     expect(mapped).toBeInstanceOf(AppError)
     expect(mapped.kind).toBe(kind)
     expect(mapped.status).toBe(status)
-    expect(mapped.message).toBe('The backend rejected the request.')
+    expect(mapped.message).toBe(
+      status === 500
+        ? 'An unexpected server error occurred. Please try again.'
+        : 'The backend rejected the request.',
+    )
+  })
+
+  it('does not expose server titles or unstructured messages', () => {
+    for (const data of [{ title: 'secret title' }, { message: 'secret message' }]) {
+      const mapped = mapApiError({ isAxiosError: true, response: { status: 503, data } })
+      expect(mapped.message).toBe('An unexpected server error occurred. Please try again.')
+    }
   })
 
   it('maps a missing HTTP response to the NETWORK kind', () => {
