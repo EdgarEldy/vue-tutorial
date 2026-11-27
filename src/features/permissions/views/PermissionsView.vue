@@ -68,8 +68,8 @@ async function remove(): Promise<void> {
     <ErrorBanner v-if="isError" message="Unable to load permissions." @retry="refetch()" />
     <!-- Server-side pagination avoids treating the current page as the complete collection. -->
     <v-data-table-server v-model:page="page" v-model:items-per-page="size" :headers="headers" :items="data?.content ?? []" :items-length="data?.totalElements ?? 0" :loading="isLoading" :items-per-page-options="[10, 25, 50, 100]" class="rounded-lg">
-      <template #item.permission="{ item }"><code>{{ item.resource }}:{{ item.action }}</code></template>
-      <template #item.actions="{ item }">
+      <template #[`item.permission`]="{ item }"><code>{{ item.resource }}:{{ item.action }}</code></template>
+      <template #[`item.actions`]="{ item }">
         <span v-role="'ADMIN'">
         <v-menu>
           <template #activator="{ props }"><v-btn v-bind="props" icon="mdi-dots-vertical" variant="text" aria-label="Permission actions" /></template>
