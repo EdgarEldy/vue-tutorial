@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const verificationFailed = ref(false)
 
 // onMounted runs in the browser after the app is installed, making localStorage restoration safe.
 onMounted(async () => {
   verificationFailed.value = !(await authStore.verifyRestoredSession())
+  if (verificationFailed.value && route.meta.requiresAuth && !authStore.isAuthenticated) {
+    await router.replace({ path: '/login', query: { returnUrl: route.fullPath } })
+  }
 })
 </script>
 
