@@ -5,6 +5,7 @@ import { useAuthStore } from './auth'
 function createToken(exp = Math.floor(Date.now() / 1000) + 3600): string {
   const payload = {
     sub: 'alex',
+    jti: 'session',
     roles: ['ADMIN'],
     permissions: ['PRODUCT:READ'],
     exp,
