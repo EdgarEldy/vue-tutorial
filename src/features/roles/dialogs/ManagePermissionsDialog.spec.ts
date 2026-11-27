@@ -71,8 +71,12 @@ describe('ManagePermissionsDialog', () => {
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
 
-  // An initially open dialog must not treat assigned permissions as new additions.
-  it.fails('initializes the assignment snapshot when mounted open', async () => {
+  it('initializes the assignment snapshot when mounted open', async () => {
+    let body: unknown
+    server.use(http.patch('*/api/v1/roles/12/permissions', async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json({ success: true, data: role })
+    }))
     const pinia = createPinia()
     setActivePinia(pinia)
     useAuthStore().setToken(token)
@@ -80,6 +84,19 @@ describe('ManagePermissionsDialog', () => {
       pinia, [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }], createVuetify({ components }),
     ] } })
     await screen.findByLabelText('RESOURCE_1:READ')
+    expect((screen.getByLabelText('RESOURCE_1:READ') as HTMLInputElement).checked).toBe(true)
+    const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    await fireEvent.click(screen.getByLabelText('RESOURCE_1:READ'))
+    await fireEvent.click(save)
+    await waitFor(() => expect(body).toEqual({ add: [], remove: [1] }))
+  })
+
+  it('keeps unsaved selections when the same role is refreshed', async () => {
+    const view = await setup()
+    await fireEvent.click(screen.getByLabelText('RESOURCE_3:READ'))
+    await view.rerender({ role: { ...role, permissions: [] } })
+    expect((screen.getByLabelText('RESOURCE_3:READ') as HTMLInputElement).checked).toBe(true)
     expect((screen.getByLabelText('RESOURCE_1:READ') as HTMLInputElement).checked).toBe(true)
   })
 })
