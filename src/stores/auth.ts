@@ -72,6 +72,17 @@ export const useAuthStore = defineStore('auth', () => {
       return
     }
 
+    if (typeof window !== 'undefined') {
+      try {
+        // Refuse the new account if a reload could silently restore a different one.
+        window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, 'signed-out')
+      } catch {
+        storageError.value = true
+        console.error('Unable to update tab session settings; the new session was not started.')
+        return
+      }
+    }
+
     const selectedMode = remember ? 'localStorage' : 'sessionStorage'
     if (remember && storageMode === 'sessionStorage' && token.value) {
       pendingRemovals.push({ mode: storageMode, token: token.value })
@@ -83,17 +94,8 @@ export const useAuthStore = defineStore('auth', () => {
     if (typeof window !== 'undefined') {
       let failed = false
       try {
-        // Never restore stale credentials if a subsequent storage write fails.
-        window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, 'signed-out')
-      } catch {
-        failed = true
-        console.error('Unable to update tab session settings; stored credentials may be stale.')
-      }
-      try {
         window[selectedMode].setItem(TOKEN_STORAGE_KEY, accessToken)
-        if (!failed) {
-          window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, remember ? 'persistent' : 'temporary')
-        }
+        window.sessionStorage.setItem(SUPPRESS_PERSISTENT_KEY, remember ? 'persistent' : 'temporary')
       } catch {
         failed = true
         console.error('Unable to persist the current session; stored credentials may be stale.')
@@ -181,6 +183,10 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = storedToken
       storageMode = remember ? 'localStorage' : 'sessionStorage'
       setToken(storedToken, remember)
+      if (!claims.value) {
+        token.value = null
+        storageMode = null
+      }
     }
   }
 
