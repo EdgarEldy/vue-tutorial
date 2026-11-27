@@ -37,7 +37,7 @@ watch(() => props.modelValue, (open) => {
     errorKind.value = null
     form.value?.resetValidation()
   }
-})
+}, { immediate: true })
 
 /**
  * Saves the editable fields and keeps the dialog open for actionable API errors.
