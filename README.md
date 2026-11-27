@@ -248,7 +248,7 @@ Validation rules enforced by the backend (mirror them in the forms):
 - Registration creates a **disabled** account; the user receives a 6-digit OTP by email and must
   activate before logging in. A **locked** account cannot log in either.
 - The `login` 401 is the same for wrong email and wrong password: show the backend message, never redirect.
-- `logout` blacklists the JWT server-side: call it, then `clearToken()` even if the call fails.
+- `logout` starts server-side JWT blacklisting and immediately clears the local session, even if the call fails.
 - An admin **cannot lock their own account** (`422`); disable that action on the current user's row.
 - Deleting a role still assigned to users, or a permission still assigned to roles, returns `422`.
 - Deleting a category that still has products returns `422`.
@@ -390,17 +390,20 @@ Each `features/<name>/` folder contains:
 ### Session
 
 - `login` returns `access_token`. With Remember me selected (the default), store it in
-  `localStorage`; otherwise, store it in `sessionStorage` for the current tab. Both use the
-  same key and are cleared on logout.
+  `localStorage`; otherwise, store it in `sessionStorage` for the current tab. A tab-scoped
+  session does not remove a different persistent session. Signing out suppresses persistent
+  fallback in that tab so another account is not restored there automatically.
 - `src/utils/jwt.ts` decodes the payload (base64url -> JSON, no signature check) into
   `{ sub, roles, permissions, exp, jti }`.
 - `src/stores/auth.ts` (Pinia) exposes: `token`, `claims`, `roles`, `permissions`, `isAuthenticated`,
   `isAdmin`, `setToken`, `clearToken`.
 - **Roles and permissions come from JWT claims**, not from `/auth/me`.
 - On app start (`App.vue` `onMounted`), if a stored token is still valid (check `exp`), rebuild
-  the session and call `/auth/me`; if the call fails, clear the session.
+  the session and call `/auth/me`; protected content is withheld until verification completes.
+  If the call fails, clear the session and return to login.
 - On `401`, clear the session, redirect to `/login?returnUrl=<path>`.
-- `logout` calls the backend, then `clearToken()` even if the call fails.
+- `logout` starts a bounded backend revocation request and clears the local session immediately,
+  even if the request fails.
 
 ### Sending the token
 
