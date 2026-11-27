@@ -37,7 +37,7 @@ async function fill(view: Awaited<ReturnType<typeof setup>>['view']) {
 }
 
 describe('RegisterView', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => {
     localStorage.clear()
