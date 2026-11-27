@@ -76,4 +76,61 @@ describe('ManageRolesDialog', () => {
     expect((screen.getByLabelText('ROLE_3') as HTMLInputElement).checked).toBe(true)
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
+
+  it('disables cached role choices until user detail is refreshed on reopening', async () => {
+    let delay = false
+    let release: (() => void) | undefined
+    let started: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const sent = new Promise<void>(resolve => { started = resolve })
+    server.use(http.get('*/api/v1/users/12', async () => {
+      if (delay) { started?.(); await pending }
+      return HttpResponse.json({ success: true, data: user })
+    }))
+    const view = await setup()
+    delay = true
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+    await sent
+    const checkbox = screen.queryByLabelText('ROLE_1') as HTMLInputElement | null
+    if (checkbox) expect(checkbox.disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+    release?.()
+    await waitFor(() => expect((screen.getByLabelText('ROLE_1') as HTMLInputElement).disabled).toBe(false))
+    expect(screen.getByRole('dialog', { name: /Manage Roles/ })).toBeTruthy()
+  })
+
+  it('does not close a newer opening after an old save finishes', async () => {
+    let release: (() => void) | undefined
+    let started: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const sent = new Promise<void>(resolve => { started = resolve })
+    server.use(http.patch('*/api/v1/users/12/roles', async () => {
+      started?.()
+      await pending
+      return HttpResponse.json({ success: true, data: user })
+    }))
+    const view = await setup()
+    await fireEvent.click(screen.getByLabelText('ROLE_3'))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await sent
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+    const save = screen.getByRole('button', { name: 'Save' })
+    release?.()
+    await waitFor(() => expect(save.classList.contains('v-btn--loading')).toBe(false))
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect(screen.getByRole('dialog', { name: /Manage Roles/ })).toBeTruthy()
+  })
+
+  it('closes when the user has been removed', async () => {
+    server.use(http.get('*/api/v1/users/12', () => HttpResponse.json({ detail: 'Not found' }, { status: 404 })))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useAuthStore().setToken(token)
+    const view = render(ManageRolesDialog, { props: { user, modelValue: true }, global: { plugins: [
+      pinia, [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }], createVuetify({ components }),
+    ] } })
+    await waitFor(() => expect(view.emitted('update:modelValue')).toContainEqual([false]))
+  })
 })
