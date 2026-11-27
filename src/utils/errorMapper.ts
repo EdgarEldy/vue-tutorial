@@ -95,11 +95,12 @@ function getErrorMessage(
   error: unknown,
   kind: AppErrorKind,
 ): string {
+  // Server and network details can disclose internals and are not actionable to the user.
+  if (kind === 'NETWORK') return 'Unable to connect. Please try again.'
+  if (kind === 'SERVER') return 'An unexpected server error occurred. Please try again.'
   if (problem?.detail) return problem.detail
   if (problem?.title) return problem.title
   if (isRecord(payload) && typeof payload.message === 'string') return payload.message
-  if (kind === 'NETWORK') return 'Unable to connect. Please try again.'
-  if (kind === 'SERVER') return 'An unexpected server error occurred. Please try again.'
   if (error instanceof Error && error.message) return error.message
   return 'The request could not be completed.'
 }
