@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { roleDirective as vRole } from '@/directives/role'
-import { useAuthStore } from '@/stores/auth'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { AppError } from '@/types/api'
+import { useProfile } from '@/features/auth/composables/useProfile'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import EditUserDialog from '../dialogs/EditUserDialog.vue'
@@ -12,7 +12,7 @@ import { useUsers } from '../composables/useUsers'
 import { useDeleteUserMutation, useLockUserMutation, useUnlockUserMutation } from '../composables/useUserMutations'
 import type { UserResponse } from '../types'
 
-const auth = useAuthStore()
+const { data: currentUser } = useProfile()
 const snackbar = useSnackbar()
 const page = ref(1)
 const size = ref(10)
@@ -68,12 +68,12 @@ function open(user: UserResponse, target: 'edit' | 'roles' | 'delete'): void {
 }
 
 /**
- * Changes account lock status only when the current identity is known and not self.
+ * Changes account lock status only when the current account ID is known and not self.
  * @param user - User row to lock or unlock.
  * @returns A promise that settles after the mutation or error display.
  */
 async function toggleLock(user: UserResponse): Promise<void> {
-  if (!user.account_locked && (!auth.claims?.sub || auth.claims.sub === user.username)) return
+  if (!user.account_locked && (!currentUser.value || currentUser.value.id === user.id)) return
   actionError.value = ''
   try {
     if (user.account_locked) await unlockMutation.mutateAsync(user.id)
@@ -126,6 +126,7 @@ async function confirmDelete(): Promise<void> {
       </template>
       <template #item.roles="{ item }">
         <v-chip v-for="role in item.roles" :key="role.id" color="primary" size="small" class="mr-1">{{ role.role_name }}</v-chip>
+        <span v-if="!item.roles.length" class="text-medium-emphasis">See manage roles</span>
       </template>
       <template #item.status="{ item }">
         <v-chip :color="item.account_locked ? 'error' : item.enabled ? 'success' : 'warning'" size="small">
@@ -142,7 +143,7 @@ async function confirmDelete(): Promise<void> {
             <v-list-item title="Manage roles" @click="open(item, 'roles')" />
             <v-list-item
               :title="item.account_locked ? 'Unlock' : 'Lock'"
-              :disabled="(!item.account_locked && (!auth.claims?.sub || auth.claims.sub === item.username)) || lockMutation.isPending.value || unlockMutation.isPending.value"
+              :disabled="(!item.account_locked && (!currentUser || currentUser.id === item.id)) || lockMutation.isPending.value || unlockMutation.isPending.value"
               @click="toggleLock(item)"
             />
             <v-list-item title="Delete" class="text-error" @click="open(item, 'delete')" />
