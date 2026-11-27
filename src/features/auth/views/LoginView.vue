@@ -54,6 +54,9 @@ async function submit(): Promise<void> {
     } else {
       errorMessage.value = 'Unable to sign in. Please try again.'
     }
+  } finally {
+    // Reset releases mutation variables rather than retaining the password in the cache.
+    mutation.reset()
   }
 }
 </script>
