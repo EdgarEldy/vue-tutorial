@@ -6,6 +6,14 @@ import { useAuthStore } from '@/stores/auth'
 import App from './App.vue'
 
 vi.mock('@/plugins/axios', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
+const navigation = vi.hoisted(() => ({
+  route: { meta: { requiresAuth: false }, fullPath: '/customers?search=blue' },
+  replace: vi.fn(),
+}))
+vi.mock('vue-router', () => ({
+  useRoute: () => navigation.route,
+  useRouter: () => ({ replace: navigation.replace }),
+}))
 
 function token(): string {
   const payload = btoa(JSON.stringify({
@@ -23,6 +31,7 @@ describe('startup session verification', () => {
     window.localStorage.clear()
     setActivePinia(createPinia())
     vi.resetAllMocks()
+    navigation.route.meta.requiresAuth = false
   })
 
   afterEach(() => {
@@ -90,5 +99,19 @@ describe('startup session verification', () => {
     await waitFor(() => {
       expect(view.getByText(/Old credentials may remain/)).toBeTruthy()
     })
+
+  })
+
+  it('leaves a protected route if restored session verification fails', async () => {
+    navigation.route.meta.requiresAuth = true
+    window.localStorage.setItem('vue-tutorial-token', token())
+    vi.mocked(api.get).mockRejectedValue(new Error('offline'))
+
+    render(App, { global: { stubs: ['v-app', 'v-alert', 'RouterView'] } })
+
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith({
+      path: '/login',
+      query: { returnUrl: '/customers?search=blue' },
+    }))
   })
 })
