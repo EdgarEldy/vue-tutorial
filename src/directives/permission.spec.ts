@@ -63,6 +63,7 @@ describe('v-permission directive', () => {
 
   it('restores a hidden element in place when the permission is granted', async () => {
     const store = useAuthStore(pinia)
+    store.setToken(createToken([]))
     const view = render(PermissionHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
 
     expect(view.queryByTestId('permission-action')).toBeNull()
