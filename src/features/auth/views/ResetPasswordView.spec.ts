@@ -27,7 +27,7 @@ async function setup(path = '/reset-password?token=reset%2Btoken') {
 }
 
 describe('ResetPasswordView', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => {
     localStorage.clear()
