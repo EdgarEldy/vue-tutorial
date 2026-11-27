@@ -58,25 +58,26 @@ async function submit(): Promise<void> {
         return
       }
 
-      /**
-       * Refreshes the list after a creation conflict without discarding the user's draft.
-       * @returns A promise that settles after the reload request.
-       */
-      async function reload(): Promise<void> {
-        const { isSuccess } = await refetchPermissions()
-        if (!isSuccess) {
-          message.value = 'Unable to reload permissions. Please try again.'
-          return
-        }
-        message.value = ''
-        errorKind.value = null
-      }
       if (error.kind === 'UNAUTHENTICATED') return
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
       message.value = ['SERVER', 'NETWORK'].includes(error.kind) ? 'Unable to save. Please try again.' : error.message
     } else message.value = 'Unable to save. Please try again.'
   }
+}
+
+/**
+ * Refreshes the list after a creation conflict without discarding the user's draft.
+ * @returns A promise that settles after the reload request.
+ */
+async function reload(): Promise<void> {
+  const { isSuccess } = await refetchPermissions()
+  if (!isSuccess) {
+    message.value = 'Unable to reload permissions. Please try again.'
+    return
+  }
+  message.value = ''
+  errorKind.value = null
 }
 </script>
 
