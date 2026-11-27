@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { useAuthStore } from '@/stores/auth'
-import { login, me, resetPassword } from './service'
+import { activateAccount, forgotPassword, login, logout, me, register, resetPassword, updateProfile } from './service'
 
 const server = setupServer()
 
@@ -19,7 +19,7 @@ function token(): string {
 }
 
 describe('authentication service', () => {
-  beforeAll(() => server.listen())
+  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => {
     window.localStorage.clear()
@@ -72,5 +72,125 @@ describe('authentication service', () => {
 
     await expect(me()).resolves.toEqual(data)
     expect(authorization).toBe(`Bearer ${sessionToken}`)
+  })
+
+  it('sends login credentials and leaves an existing session intact on 401', async () => {
+    const sessionToken = token()
+    useAuthStore().setToken(sessionToken)
+    const credentials = { email: 'alex@example.com', password: 'example' }
+    let body: unknown
+    server.use(http.post('*/api/v1/auth/login', async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json({ detail: 'Invalid credentials' }, { status: 401 })
+    }))
+
+    await expect(login(credentials)).rejects.toMatchObject({
+      kind: 'UNAUTHENTICATED', status: 401, message: 'Invalid credentials',
+    })
+    expect(body).toEqual(credentials)
+    expect(useAuthStore().token).toBe(sessionToken)
+  })
+
+  it('registers all six fields without bearer credentials and unwraps the user', async () => {
+    useAuthStore().setToken(token())
+    const data = { id: 1, enabled: false }
+    const fields = { first_name: 'Alex', last_name: 'Lee', username: 'alex', email: 'alex@example.com', password: 'example', confirm_password: 'example' }
+    let body: unknown
+    let authorization: string | null = ''
+    server.use(http.post('*/api/v1/auth/register', async ({ request }) => {
+      body = await request.json()
+      authorization = request.headers.get('authorization')
+      return HttpResponse.json({ success: true, data })
+    }))
+    await expect(register(fields)).resolves.toEqual(data)
+    expect(body).toEqual(fields)
+    expect(authorization).toBeNull()
+  })
+
+  it.each([
+    [400, 'VALIDATION', { email: 'Invalid email' }],
+    [422, 'BUSINESS_RULE', { email: 'Already used' }],
+  ])('preserves registration error details for status %s', async (status, kind, fieldErrors) => {
+    server.use(http.post('*/api/v1/auth/register', () =>
+      HttpResponse.json({ detail: 'Registration failed', fieldErrors }, { status })))
+    await expect(register({ first_name: 'Alex', last_name: 'Lee', username: 'alex', email: 'alex@example.com', password: 'example', confirm_password: 'example' }))
+      .rejects.toMatchObject({ kind, status, message: 'Registration failed', fieldErrors })
+  })
+
+  it('sends the activation OTP and unwraps the activated user', async () => {
+    const fields = { email: 'alex@example.com', activation_code: '012345' }
+    const data = { id: 1, enabled: true }
+    let body: unknown
+    server.use(http.post('*/api/v1/auth/activate-account', async ({ request }) => {
+      body = await request.json()
+      expect(request.headers.get('authorization')).toBeNull()
+      return HttpResponse.json({ success: true, data })
+    }))
+    await expect(activateAccount(fields)).resolves.toEqual(data)
+    expect(body).toEqual(fields)
+  })
+
+  it('maps an expired activation code to a validation error', async () => {
+    server.use(http.post('*/api/v1/auth/activate-account', () =>
+      HttpResponse.json({ detail: 'Code expired' }, { status: 400 })))
+    await expect(activateAccount({ email: 'alex@example.com', activation_code: '123456' }))
+      .rejects.toMatchObject({ kind: 'VALIDATION', status: 400, message: 'Code expired' })
+  })
+
+  it('sends the bearer token to logout', async () => {
+    const sessionToken = token()
+    useAuthStore().setToken(sessionToken)
+    let authorization: string | null = null
+    server.use(http.post('*/api/v1/auth/logout', ({ request }) => {
+      authorization = request.headers.get('authorization')
+      return new HttpResponse(null, { status: 200 })
+    }))
+    await expect(logout()).resolves.toBeUndefined()
+    expect(authorization).toBe(`Bearer ${sessionToken}`)
+  })
+
+  it('sends a public forgot-password request with only the email', async () => {
+    useAuthStore().setToken(token())
+    let body: unknown
+    let authorization: string | null = ''
+    server.use(http.post('*/api/v1/auth/forgot-password', async ({ request }) => {
+      body = await request.json()
+      authorization = request.headers.get('authorization')
+      return new HttpResponse(null, { status: 200 })
+    }))
+    await expect(forgotPassword({ email: 'alex@example.com' })).resolves.toBeUndefined()
+    expect(body).toEqual({ email: 'alex@example.com' })
+    expect(authorization).toBeNull()
+  })
+
+  it('maps an invalid reset token to a validation error', async () => {
+    server.use(http.post('*/api/v1/auth/reset-password', () =>
+      HttpResponse.json({ detail: 'Token expired' }, { status: 400 })))
+    await expect(resetPassword('expired', { new_password: 'example', confirm_password: 'example' }))
+      .rejects.toMatchObject({ kind: 'VALIDATION', status: 400, message: 'Token expired' })
+  })
+
+  it('updates the correct authenticated user and unwraps the response', async () => {
+    const sessionToken = token()
+    useAuthStore().setToken(sessionToken)
+    const fields = { username: 'new-name', email: 'new@example.com' }
+    const data = { id: 12, ...fields }
+    let body: unknown
+    let authorization: string | null = null
+    server.use(http.put('*/api/v1/users/12', async ({ request }) => {
+      body = await request.json()
+      authorization = request.headers.get('authorization')
+      return HttpResponse.json({ success: true, data })
+    }))
+    await expect(updateProfile(12, fields)).resolves.toEqual(data)
+    expect(body).toEqual(fields)
+    expect(authorization).toBe(`Bearer ${sessionToken}`)
+  })
+
+  it.each([400, 409, 422])('preserves profile update error status %s', async (status) => {
+    server.use(http.put('*/api/v1/users/12', () =>
+      HttpResponse.json({ detail: 'Update rejected', fieldErrors: { email: 'Unavailable' } }, { status })))
+    await expect(updateProfile(12, { email: 'new@example.com' }))
+      .rejects.toMatchObject({ status, message: 'Update rejected', fieldErrors: { email: 'Unavailable' } })
   })
 })
