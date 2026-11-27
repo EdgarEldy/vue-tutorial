@@ -80,14 +80,14 @@ describe('auth store', () => {
 
     store.setToken(token, true)
     store.setToken(token, false)
-    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(token)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
     expect(window.sessionStorage.getItem('vue-tutorial-token')).toBe(token)
     store.clearToken()
     setActivePinia(createPinia())
     const restored = useAuthStore()
     restored.restoreSession()
     expect(restored.token).toBeNull()
-    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(token)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
     restored.setToken(token, true)
     expect(window.localStorage.getItem('vue-tutorial-token')).toBe(token)
     expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
@@ -102,11 +102,17 @@ describe('auth store', () => {
     store.setToken(createToken())
     const remove = vi.spyOn(Storage.prototype, 'removeItem')
     remove.mockImplementationOnce(() => { throw new Error('blocked') })
+      .mockImplementationOnce(() => { throw new Error('blocked') })
 
     store.clearToken()
     expect(store.storageError).toBe(true)
+    expect(window.sessionStorage.getItem('vue-tutorial-suppress-persistent')).toBe('1')
+    store.clearToken()
+    expect(store.storageError).toBe(true)
+    expect(window.localStorage.getItem('vue-tutorial-token')).not.toBeNull()
     store.clearToken()
     expect(store.storageError).toBe(false)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
   })
 
   it.each([
@@ -168,6 +174,21 @@ describe('auth store', () => {
     await logout
     expect(store.token).toBe(replacement)
     expect(window.localStorage.getItem('vue-tutorial-token')).toBe(replacement)
+  })
+
+  it('does not send an anonymous logout request', async () => {
+    const post = vi.spyOn(api, 'post')
+    await useAuthStore().logout()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('does not log the credential-bearing logout error', async () => {
+    const store = useAuthStore()
+    store.setToken(createToken())
+    vi.spyOn(api, 'post').mockRejectedValue({ config: { headers: { Authorization: 'Bearer secret' } } })
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await store.logout()
+    expect(log).toHaveBeenCalledWith('Unable to revoke the session on the server.')
   })
 
   it('does not authenticate an expired token', () => {
