@@ -29,12 +29,16 @@ const editing = ref(false)
         <p v-if="!auth.isAdmin" class="profile-edit-notice">
           Only administrators can edit profile information.
         </p>
+        <v-alert v-if="!data.first_name || !data.last_name" type="warning" variant="tonal" class="mx-6 mb-4">
+          Your profile is missing a first or last name.
+        </v-alert>
         <v-divider />
         <v-card-text>
           <div class="identity">
-            <v-avatar color="primary" size="72">{{ data.first_name.charAt(0).toUpperCase() }}</v-avatar>
+            <v-avatar color="primary" size="72">{{ data.first_name?.charAt(0).toUpperCase() || data.last_name?.charAt(0).toUpperCase() || data.username?.charAt(0).toUpperCase() || '?' }}</v-avatar>
             <div>
-              <h3>{{ data.first_name }} {{ data.last_name }}</h3>
+              <h3 v-if="data.first_name || data.last_name">{{ data.first_name }} {{ data.last_name }}</h3>
+              <h3 v-else>{{ data.username }}</h3>
               <p>{{ data.email }}</p>
               <v-chip v-for="role in auth.roles" :key="role" color="primary" variant="tonal" size="small" class="mr-2 mt-2">{{ role }}</v-chip>
             </div>
