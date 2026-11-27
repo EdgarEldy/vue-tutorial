@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import { roleDirective as vRole } from '@/directives/role'
 import { AppError } from '@/types/api'
-import { useSnackbar } from '@/composables/useSnackbar'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import PermissionFormDialog from '../dialogs/PermissionFormDialog.vue'
@@ -14,9 +13,8 @@ const page = ref(1)
 const size = ref(10)
 // The server accepts zero-based pages; Vuetify displays one-based pages.
 const params = computed(() => ({ page: page.value - 1, size: size.value }))
-const { data, isLoading, isError, refetch } = usePermissions(params)
+const { data, isFetching, isPlaceholderData, isError, refetch } = usePermissions(params)
 const mutation = useDeletePermissionMutation()
-const { show } = useSnackbar()
 const selected = ref<PermissionResponse | null>(null)
 const formOpen = ref(false)
 const deleteOpen = ref(false)
@@ -48,9 +46,7 @@ async function remove(): Promise<void> {
     await mutation.mutateAsync(selected.value.id)
     deleteOpen.value = false
   } catch (error) {
-    if (error instanceof AppError && error.kind === 'FORBIDDEN') {
-      show('Accès interdit', 'error')
-    } else if (error instanceof AppError && error.kind === 'UNAUTHENTICATED') {
+    if (error instanceof AppError && ['FORBIDDEN', 'UNAUTHENTICATED'].includes(error.kind)) {
       return
     } else if (error instanceof AppError && !['SERVER', 'NETWORK'].includes(error.kind)) {
       message.value = error.message
@@ -67,7 +63,7 @@ async function remove(): Promise<void> {
     </div>
     <ErrorBanner v-if="isError" message="Unable to load permissions." @retry="refetch()" />
     <!-- Server-side pagination avoids treating the current page as the complete collection. -->
-    <v-data-table-server v-model:page="page" v-model:items-per-page="size" :headers="headers" :items="data?.content ?? []" :items-length="data?.totalElements ?? 0" :loading="isLoading" :items-per-page-options="[10, 25, 50, 100]" class="rounded-lg">
+    <v-data-table-server v-if="!isError" v-model:page="page" v-model:items-per-page="size" :headers="headers" :items="isPlaceholderData ? [] : data?.content ?? []" :items-length="data?.totalElements ?? 0" :loading="isFetching" :items-per-page-options="[10, 25, 50, 100]" class="rounded-lg">
       <template #[`item.permission`]="{ item }"><code>{{ item.resource }}:{{ item.action }}</code></template>
       <template #[`item.actions`]="{ item }">
         <span v-role="'ADMIN'">
