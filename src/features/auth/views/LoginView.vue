@@ -40,8 +40,7 @@ async function submit(): Promise<void> {
   if (!result?.valid) return
   try {
     const response = await mutation.mutateAsync({ ...values })
-    auth.setToken(response.access_token, rememberMe.value)
-    if (!auth.isAuthenticated || auth.token !== response.access_token) {
+    if (!auth.setToken(response.access_token, rememberMe.value) || !auth.isAuthenticated) {
       errorMessage.value = 'Unable to establish a valid session. Please try again.'
       return
     }
