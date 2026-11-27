@@ -44,8 +44,8 @@ async function submit(): Promise<void> {
 <template>
   <main class="auth-page">
     <v-card class="auth-card" theme="dark" variant="flat" rounded="xl">
-      <div class="brand"><v-avatar color="primary" rounded="lg" size="48"><v-icon icon="mdi-cart-outline" /></v-avatar><strong>ShopAdmin</strong></div>
-      <h1>Activate your account</h1>
+      <div class="activation-icon"><v-icon icon="mdi-email-outline" color="primary" size="44" /></div>
+      <h1>Check your email</h1>
       <p class="subtitle">Enter the 6-digit code sent to your email</p>
       <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-5">{{ errorMessage }}</v-alert>
       <v-form ref="form" @submit.prevent="submit">
@@ -61,9 +61,9 @@ async function submit(): Promise<void> {
 <style scoped>
 .auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #0c0d20; }
 .auth-card { width: 100%; max-width: 500px; padding: clamp(24px, 6vw, 44px); background: #16183b; border: 1px solid #282c52; }
-.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; font-size: 1.25rem; }
-h1 { font-size: 1.8rem; line-height: 1.2; }
-.subtitle { color: #a5a9ca; margin: 10px 0 28px; }
+.activation-icon { text-align: center; margin-bottom: 16px; }
+h1 { font-size: 1.8rem; line-height: 1.2; text-align: center; }
+.subtitle { color: #a5a9ca; margin: 10px 0 28px; text-align: center; }
 a { color: #60a5fa; text-decoration: none; font-weight: 600; }
 .footer { text-align: center; color: #a5a9ca; margin-top: 24px; }
 </style>
