@@ -1,0 +1,71 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { components, createVuetify } from 'vuetify/dist/vuetify.js'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { useAuthStore } from '@/stores/auth'
+import ProfileView from './ProfileView.vue'
+
+const server = setupServer()
+const user = { id: 12, first_name: 'Alex', last_name: 'Lee', username: 'alex', email: 'alex@example.com', enabled: true, account_locked: false, roles: [] }
+const token = () => `header.${btoa(JSON.stringify({ sub: 'alex', jti: 'profile', roles: ['ADMIN'], permissions: ['PRODUCT:READ'], exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`
+
+function setup() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useAuthStore().setToken(token())
+  return render(ProfileView, { global: { plugins: [
+    pinia, [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
+    createVuetify({ components }),
+  ] } })
+}
+
+describe('ProfileView', () => {
+  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  afterAll(() => server.close())
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  })
+  afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
+
+  it('shows loading before account information and JWT permissions', async () => {
+    let release: (() => void) | undefined
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    server.use(http.get('*/api/v1/auth/me', async () => {
+      await pending
+      return HttpResponse.json({ success: true, data: user })
+    }))
+    const view = setup()
+    expect(view.getByText('Loading profile')).toBeTruthy()
+    release?.()
+    await view.findByText('Alex Lee')
+    expect(view.getByText('ADMIN')).toBeTruthy()
+    expect(view.getByText('PRODUCT:READ')).toBeTruthy()
+    expect((view.getByLabelText('Username') as HTMLInputElement).value).toBe('alex')
+    expect(view.getByRole('button', { name: 'Edit' })).toBeTruthy()
+  })
+
+  it('shows an error and retries the profile request', async () => {
+    let calls = 0
+    server.use(http.get('*/api/v1/auth/me', () => {
+      calls++
+      return calls === 1
+        ? HttpResponse.json({ detail: 'Unavailable' }, { status: 500 })
+        : HttpResponse.json({ success: true, data: user })
+    }))
+    const view = setup()
+    await view.findByText('An unexpected server error occurred. Please try again.')
+    await fireEvent.click(view.getByRole('button', { name: /retry/i }))
+    await view.findByText('Alex Lee')
+    expect(calls).toBe(2)
+  })
+
+  it('shows a distinct not-found state for a missing profile', async () => {
+    server.use(http.get('*/api/v1/auth/me', () => HttpResponse.json({ detail: 'Missing' }, { status: 404 })))
+    const view = setup()
+    await waitFor(() => expect(view.getByText('Profile not found.')).toBeTruthy())
+  })
+})
