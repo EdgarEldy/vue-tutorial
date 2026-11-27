@@ -77,6 +77,43 @@ describe('auth store', () => {
     expect(store.token).toBeNull()
   })
 
+  it('keeps the replacement session until its own expiration', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    const now = Math.floor(Date.now() / 1000)
+    const store = useAuthStore()
+    store.setToken(createToken(now + 2))
+    const replacement = createToken(now + 5)
+    store.setToken(replacement)
+
+    vi.advanceTimersByTime(2000)
+    expect(store.token).toBe(replacement)
+    expect(store.isAuthenticated).toBe(true)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(replacement)
+
+    vi.advanceTimersByTime(3000)
+    expect(store.isAuthenticated).toBe(false)
+    expect(store.token).toBeNull()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+  })
+
+  it('restores a valid stored session and expires it at the JWT deadline', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    const token = createToken(Math.floor(Date.now() / 1000) + 2)
+    window.localStorage.setItem('vue-tutorial-token', token)
+    const store = useAuthStore()
+
+    store.restoreSession()
+    expect(store.isAuthenticated).toBe(true)
+    expect(store.token).toBe(token)
+
+    vi.advanceTimersByTime(2000)
+    expect(store.isAuthenticated).toBe(false)
+    expect(store.hasPermission('PRODUCT:READ')).toBe(false)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+  })
+
   it('checks roles against the decoded claims', () => {
     const store = useAuthStore()
     store.setToken(createToken())
