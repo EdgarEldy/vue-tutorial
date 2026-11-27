@@ -27,8 +27,9 @@ const rules = {
   email: [(value: string) => schema.shape.email.safeParse(value).success || 'Enter a valid email address'],
 }
 
-// A new draft is initialized on each opening rather than editing the query cache directly.
-watch(() => [props.modelValue, props.user] as const, ([open, user]) => {
+// An immediate watcher covers dialogs mounted open; the ID avoids erasing edits on cache refresh.
+watch(() => [props.modelValue, props.user?.id] as const, ([open]) => {
+  const user = props.user
   if (!open || !user) return
   values.username = user.username
   values.email = user.email
@@ -36,7 +37,7 @@ watch(() => [props.modelValue, props.user] as const, ([open, user]) => {
   message.value = ''
   errorKind.value = null
   form.value?.resetValidation()
-})
+}, { immediate: true })
 
 /**
  * Validates and saves the account while preserving the draft on backend errors.
