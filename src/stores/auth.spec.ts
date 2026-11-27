@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { api } from '@/plugins/axios'
 import { useAuthStore } from './auth'
 
 function createToken(exp = Math.floor(Date.now() / 1000) + 3600): string {
@@ -50,6 +51,20 @@ describe('auth store', () => {
     expect(store.token).toBeNull()
     expect(store.claims).toBeNull()
     expect(store.isAuthenticated).toBe(false)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+  })
+
+  it.each([true, false])('clears the session after logout succeeds or fails (%s)', async (success) => {
+    const store = useAuthStore()
+    store.setToken(createToken())
+    const post = vi.spyOn(api, 'post')
+    if (success) post.mockResolvedValue({ data: null })
+    else post.mockRejectedValue(new Error('offline'))
+
+    await store.logout()
+
+    expect(post).toHaveBeenCalledWith('/auth/logout')
+    expect(store.token).toBeNull()
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
   })
 
