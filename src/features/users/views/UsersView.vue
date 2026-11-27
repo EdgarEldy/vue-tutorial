@@ -28,6 +28,7 @@ const editOpen = ref(false)
 const rolesOpen = ref(false)
 const deleteOpen = ref(false)
 const actionError = ref('')
+const retryUser = ref<UserResponse | null>(null)
 const headers = [
   { title: 'User', key: 'username', sortable: false },
   { title: 'Email', key: 'email', sortable: false },
@@ -62,6 +63,7 @@ function showError(error: unknown): void {
 function open(user: UserResponse, target: 'edit' | 'roles' | 'delete'): void {
   selected.value = user
   actionError.value = ''
+  retryUser.value = null
   if (target === 'edit') editOpen.value = true
   if (target === 'roles') rolesOpen.value = true
   if (target === 'delete') deleteOpen.value = true
@@ -75,11 +77,13 @@ function open(user: UserResponse, target: 'edit' | 'roles' | 'delete'): void {
 async function toggleLock(user: UserResponse): Promise<void> {
   if (!user.account_locked && (!currentUser.value || currentUser.value.id === user.id)) return
   actionError.value = ''
+  retryUser.value = null
   try {
     if (user.account_locked) await unlockMutation.mutateAsync(user.id)
     else await lockMutation.mutateAsync(user.id)
   } catch (error) {
     showError(error)
+    if (!(error instanceof AppError) || error.kind === 'SERVER' || error.kind === 'NETWORK') retryUser.value = user
   }
 }
 
@@ -107,6 +111,7 @@ async function confirmDelete(): Promise<void> {
     <ErrorBanner v-if="isError" message="Unable to load users." @retry="refetch()" />
     <v-alert v-if="actionError && !deleteOpen" type="error" variant="tonal" class="mb-4" closable @click:close="actionError = ''">
       {{ actionError }}
+      <v-btn v-if="retryUser" variant="text" @click="toggleLock(retryUser)">Retry</v-btn>
     </v-alert>
     <!-- Server pagination avoids sorting or slicing the current page locally. -->
     <v-data-table-server
