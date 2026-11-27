@@ -11,6 +11,7 @@ export function useAuth() {
     ...storeToRefs(authStore),
     setToken: authStore.setToken,
     clearToken: authStore.clearToken,
+    logout: authStore.logout,
     restoreSession: authStore.restoreSession,
     hasRole: authStore.hasRole,
     hasPermission: authStore.hasPermission,
