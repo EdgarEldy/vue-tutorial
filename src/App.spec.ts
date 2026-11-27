@@ -3,17 +3,16 @@ import { cleanup, render, waitFor } from '@testing-library/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { api } from '@/plugins/axios'
 import { useAuthStore } from '@/stores/auth'
+import { AppError } from '@/types/api'
 import App from './App.vue'
 
 vi.mock('@/plugins/axios', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
-const navigation = vi.hoisted(() => ({
-  route: { meta: { requiresAuth: false }, fullPath: '/customers?search=blue' },
+const router = vi.hoisted(() => ({
+  isReady: vi.fn(),
   replace: vi.fn(),
+  currentRoute: { value: { fullPath: '/profile', meta: { requiresAuth: true } } },
 }))
-vi.mock('vue-router', () => ({
-  useRoute: () => navigation.route,
-  useRouter: () => ({ replace: navigation.replace }),
-}))
+vi.mock('vue-router', () => ({ useRouter: () => router }))
 
 function token(): string {
   const payload = btoa(JSON.stringify({
@@ -29,9 +28,11 @@ function token(): string {
 describe('startup session verification', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    window.sessionStorage.clear()
     setActivePinia(createPinia())
     vi.resetAllMocks()
-    navigation.route.meta.requiresAuth = false
+    router.isReady.mockResolvedValue(undefined)
+    router.replace.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -39,26 +40,15 @@ describe('startup session verification', () => {
     vi.restoreAllMocks()
   })
 
-  it('verifies a restored token and clears it when verification fails', async () => {
+  it('clears a restored token rejected by the server', async () => {
     const storedToken = token()
     window.localStorage.setItem('vue-tutorial-token', storedToken)
-    vi.mocked(api.get).mockRejectedValue(new Error('unavailable'))
-    const view = render(App, {
-      global: {
-        stubs: {
-          'v-app': { template: '<div><slot /></div>' },
-          'v-alert': { template: '<div><slot /></div>' },
-          RouterView: true,
-        },
-      },
-    })
+    vi.mocked(api.get).mockRejectedValue(new AppError('UNAUTHENTICATED', 401, 'Unauthorized'))
 
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me'))
+    render(App, { global: { stubs: ['v-app', 'v-alert', 'RouterView'] } })
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me', { timeout: 10_000 }))
     await waitFor(() => expect(useAuthStore().token).toBeNull())
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
-    await waitFor(() => {
-      expect(view.getByText('Unable to verify your session. Please sign in again.')).toBeTruthy()
-    })
   })
 
   it('does not request verification without a stored session', () => {
@@ -74,9 +64,71 @@ describe('startup session verification', () => {
 
     render(App, { global: { stubs: ['v-app', 'RouterView'] } })
 
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me', { timeout: 10_000 }))
     expect(useAuthStore().token).toBe(storedToken)
     expect(window.localStorage.getItem('vue-tutorial-token')).toBe(storedToken)
+  })
+
+  it('clears the session and redirects after a server error', async () => {
+    const storedToken = token()
+    window.localStorage.setItem('vue-tutorial-token', storedToken)
+    vi.mocked(api.get).mockRejectedValue(new AppError('SERVER', 500, 'An unexpected server error occurred. Please try again.'))
+    const view = render(App, {
+      global: {
+        stubs: {
+          'v-app': { template: '<div><slot /></div>' },
+          'v-alert': { template: '<div><slot /></div>' },
+          'v-snackbar': true,
+          RouterView: true,
+        },
+      },
+    })
+
+    await view.findByText('Unable to verify your session. Please sign in again.')
+    expect(useAuthStore().token).toBeNull()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+    expect(router.replace).toHaveBeenCalledWith({ path: '/login', query: { returnUrl: '/profile' } })
+  })
+
+  it('clears the session when the network is unavailable', async () => {
+    const storedToken = token()
+    window.localStorage.setItem('vue-tutorial-token', storedToken)
+    vi.mocked(api.get).mockRejectedValue(new AppError('NETWORK', 0, 'Unable to connect. Please try again.'))
+    const view = render(App, {
+      global: {
+        stubs: {
+          'v-app': { template: '<div><slot /></div>' },
+          'v-alert': { template: '<div><slot /></div>' },
+          'v-snackbar': true,
+          RouterView: true,
+        },
+      },
+    })
+
+    await view.findByText('Unable to verify your session. Please sign in again.')
+    expect(useAuthStore().token).toBeNull()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+    expect(router.replace).toHaveBeenCalledWith({ path: '/login', query: { returnUrl: '/profile' } })
+  })
+
+  it('does not render a protected route until verification succeeds', async () => {
+    window.localStorage.setItem('vue-tutorial-token', token())
+    let finish: (value: { data: object }) => void = () => {}
+    vi.mocked(api.get).mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    const view = render(App, { global: { stubs: {
+      'v-app': { template: '<div><slot /></div>' },
+      'v-alert': true,
+      'v-snackbar': true,
+      'v-main': { template: '<main><slot /></main>' },
+      'v-progress-circular': { template: '<div aria-label="Verifying session" />' },
+      RouterView: { template: '<div>Protected content</div>' },
+    } } })
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me', { timeout: 10_000 }))
+    expect(view.queryByText('Protected content')).toBeNull()
+    expect(view.getByLabelText('Verifying session')).toBeTruthy()
+    finish({ data: {} })
+    await view.findByText('Protected content')
   })
 
   it('warns when stored credentials cannot be removed', async () => {
@@ -84,6 +136,7 @@ describe('startup session verification', () => {
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
       throw new Error('blocked')
     })
+    useAuthStore().setToken(token())
     const view = render(App, {
       global: {
         stubs: {
@@ -102,16 +155,4 @@ describe('startup session verification', () => {
 
   })
 
-  it('leaves a protected route if restored session verification fails', async () => {
-    navigation.route.meta.requiresAuth = true
-    window.localStorage.setItem('vue-tutorial-token', token())
-    vi.mocked(api.get).mockRejectedValue(new Error('offline'))
-
-    render(App, { global: { stubs: ['v-app', 'v-alert', 'RouterView'] } })
-
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith({
-      path: '/login',
-      query: { returnUrl: '/customers?search=blue' },
-    }))
-  })
 })

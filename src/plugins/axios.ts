@@ -2,6 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { mapApiError } from '@/utils/errorMapper'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 const requestSessions = new WeakMap<InternalAxiosRequestConfig, string | null>()
@@ -75,6 +76,9 @@ async function redirectAfterUnauthenticated(error: AxiosError<unknown>): Promise
  */
 async function rejectAsAppError(error: AxiosError<unknown>): Promise<never> {
   const appError = mapApiError(error)
+  if (appError.kind === 'FORBIDDEN') {
+    useSnackbar().show('Access denied', 'error')
+  }
   if (appError.kind === 'UNAUTHENTICATED') {
     try {
       await redirectAfterUnauthenticated(error)
@@ -96,7 +100,8 @@ export const api = axios.create({ baseURL })
 export const publicApi = axios.create({ baseURL })
 
 // Axios request interceptors run before each request, so the current session is used.
-api.interceptors.request.use(addBearerToken)
+// Capture the session before a caller can synchronously clear or replace it.
+api.interceptors.request.use(addBearerToken, undefined, { synchronous: true })
 publicApi.interceptors.request.use(recordPublicSession)
 
 // Both clients normalize errors, while only the protected client receives auth headers.

@@ -1,19 +1,30 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const authStore = useAuthStore()
-const route = useRoute()
 const router = useRouter()
-const verificationFailed = ref(false)
+const verificationStatus = ref<'idle' | 'valid' | 'unauthenticated' | 'unavailable'>('idle')
+const { visible: snackbarVisible, message: snackbarMessage, color: snackbarColor } = useSnackbar()
+
+/**
+ * Verifies restored credentials before displaying routes and redirects failed sessions.
+ * @returns A promise that settles after verification.
+ */
+async function verifySession(): Promise<void> {
+  await router.isReady()
+  const result = await authStore.verifyRestoredSession()
+  if (!authStore.isAuthenticated && router.currentRoute.value.meta.requiresAuth) {
+    await router.replace({ path: '/login', query: { returnUrl: router.currentRoute.value.fullPath } })
+  }
+  verificationStatus.value = result
+}
 
 // onMounted runs in the browser after the app is installed, making localStorage restoration safe.
 onMounted(async () => {
-  verificationFailed.value = !(await authStore.verifyRestoredSession())
-  if (verificationFailed.value && route.meta.requiresAuth && !authStore.isAuthenticated) {
-    await router.replace({ path: '/login', query: { returnUrl: route.fullPath } })
-  }
+  await verifySession()
 })
 </script>
 
@@ -22,9 +33,13 @@ onMounted(async () => {
     <v-alert v-if="authStore.storageError" type="error" variant="tonal">
       Browser storage is unavailable. Old credentials may remain; clear this site's storage.
     </v-alert>
-    <v-alert v-if="verificationFailed" type="error" variant="tonal" closable>
+    <v-alert v-if="verificationStatus === 'unavailable'" type="error" variant="tonal" closable>
       Unable to verify your session. Please sign in again.
     </v-alert>
-    <RouterView />
+    <v-main v-if="verificationStatus === 'idle'" class="d-flex align-center justify-center">
+      <v-progress-circular indeterminate color="primary" aria-label="Verifying session" />
+    </v-main>
+    <RouterView v-else />
+    <v-snackbar v-model="snackbarVisible" :color="snackbarColor">{{ snackbarMessage }}</v-snackbar>
   </v-app>
 </template>

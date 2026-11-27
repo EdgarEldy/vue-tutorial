@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { authenticated, permission, role } from '@/router/guards'
+import { authRoutes, profileRoute } from '@/features/auth/auth.routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -10,11 +11,13 @@ declare module 'vue-router' {
 }
 
 const routes: RouteRecordRaw[] = [
+  ...authRoutes,
   {
     path: '/',
     component: () => import('@/components/layout/Shell.vue'),
     meta: { requiresAuth: true },
     children: [
+      profileRoute,
       {
         path: 'categories',
         name: 'categories',

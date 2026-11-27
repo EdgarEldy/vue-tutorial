@@ -66,10 +66,14 @@ describe('Axios authentication clients', () => {
     expect(publicAuthorization).toBeNull()
   })
 
-  it('uses the in-memory session when storage writes and removal fail', async () => {
+  it('uses the in-memory session when persistent storage writes and removal fail', async () => {
     const store = useAuthStore()
     const replacement = createToken('replacement')
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (this === window.localStorage) throw new Error('blocked')
+      setItem.call(this, key, value)
+    })
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked') })
 
     store.setToken(replacement)
@@ -167,6 +171,37 @@ describe('Axios authentication clients', () => {
 
     await expect(request).rejects.toMatchObject({ kind: 'UNAUTHENTICATED' })
     expect(useAuthStore().token).toBe(token)
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('sends the original logout token without clearing a later session on 401', async () => {
+    const { router } = await import('@/router')
+    const navigate = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const store = useAuthStore()
+    const original = store.token
+    let releaseResponse = () => {}
+    let markReceived = () => {}
+    const received = new Promise<void>((resolve) => { markReceived = resolve })
+    const responseReady = new Promise<void>((resolve) => { releaseResponse = resolve })
+    let authorization: string | null = null
+    server.use(http.post('*/api/v1/auth/logout', async ({ request }) => {
+      authorization = request.headers.get('authorization')
+      markReceived()
+      await responseReady
+      return new HttpResponse(null, { status: 401 })
+    }))
+
+    const logout = store.logout()
+    expect(store.token).toBeNull()
+    await received
+    expect(authorization).toBe(`Bearer ${original}`)
+    const replacement = createToken('replacement')
+    store.setToken(replacement)
+    releaseResponse()
+    await logout
+
+    expect(store.token).toBe(replacement)
     expect(navigate).not.toHaveBeenCalled()
   })
 })

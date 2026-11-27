@@ -248,7 +248,7 @@ Validation rules enforced by the backend (mirror them in the forms):
 - Registration creates a **disabled** account; the user receives a 6-digit OTP by email and must
   activate before logging in. A **locked** account cannot log in either.
 - The `login` 401 is the same for wrong email and wrong password: show the backend message, never redirect.
-- `logout` blacklists the JWT server-side: call it, then `clearToken()` even if the call fails.
+- `logout` starts server-side JWT blacklisting and immediately clears the local session, even if the call fails.
 - An admin **cannot lock their own account** (`422`); disable that action on the current user's row.
 - Deleting a role still assigned to users, or a permission still assigned to roles, returns `422`.
 - Deleting a category that still has products returns `422`.
@@ -389,16 +389,23 @@ Each `features/<name>/` folder contains:
 
 ### Session
 
-- `login` returns `access_token`. Store it in `localStorage` under a single key.
+- `login` returns `access_token`. With Remember me selected (the default), store it in
+  `localStorage`; otherwise, store it in `sessionStorage` for the current tab. A tab-scoped
+  session does not remove a persistent session shared with other tabs. New tabs can still
+  restore that persistent session. Signing out suppresses persistent fallback in the current
+  tab so another account is not restored there automatically. If the browser blocks the tab
+  state needed to prevent unsafe account restoration, a new sign-in is rejected with an error.
 - `src/utils/jwt.ts` decodes the payload (base64url -> JSON, no signature check) into
   `{ sub, roles, permissions, exp, jti }`.
 - `src/stores/auth.ts` (Pinia) exposes: `token`, `claims`, `roles`, `permissions`, `isAuthenticated`,
   `isAdmin`, `setToken`, `clearToken`.
 - **Roles and permissions come from JWT claims**, not from `/auth/me`.
 - On app start (`App.vue` `onMounted`), if a stored token is still valid (check `exp`), rebuild
-  the session and call `/auth/me`; if the call fails, clear the session.
+  the session and call `/auth/me` with a 10-second timeout; protected content is withheld
+  until verification completes. If the call fails, clear the session and return to login.
 - On `401`, clear the session, redirect to `/login?returnUrl=<path>`.
-- `logout` calls the backend, then `clearToken()` even if the call fails.
+- `logout` starts a bounded backend revocation request and clears the local session immediately,
+  even if the request fails.
 
 ### Sending the token
 
@@ -426,7 +433,8 @@ Each `features/<name>/` folder contains:
 | Customers and orders (read)                                     | Authenticated: `authenticated` guard on the route                        |
 | Create, update, delete: categories, products, customers, orders | `v-role="'ADMIN'"` on action buttons                                      |
 | Administration (users, roles, permissions)                      | `role('ADMIN')` guard on routes; nav entry hidden via `v-role`            |
-| Own profile                                                     | Any authenticated user                                                    |
+| Own profile read                                                | Any authenticated user                                                    |
+| Own profile update                                              | `role('ADMIN')`; the API contract marks `PUT /users/{id}` ADMIN-only      |
 
 ## Error handling
 
@@ -514,22 +522,22 @@ Depends on `feature/core-architecture`.
 | `/activate-account`             | `POST /api/v1/auth/activate-account`| Email + 6-digit OTP; 400 shown in `v-alert`; success navigates to `/login`.                                  |
 | `/forgot-password`              | `POST /api/v1/auth/forgot-password` | Email only; always show neutral confirmation.                                                                 |
 | `/reset-password?token=`        | `POST /api/v1/auth/reset-password`  | New password + confirm; token from query string; success navigates to `/login`.                               |
-| `/profile` (authenticated)      | `GET /auth/me`, `PUT /users/{id}`   | Account info + JWT roles/permissions + edit dialog for username and email.                                    |
+| `/profile` (authenticated)      | `GET /auth/me`, `PUT /users/{id}`   | Account info + JWT roles/permissions; ADMIN users can edit username and email as required by the API contract. |
 
 ### Tasks
 
-- [ ] `src/features/auth/types.ts` -- `RegisterRequest`, `ActivateAccountRequest`, `LoginRequest`, `AuthResponse`, `ForgotPasswordRequest`, `ResetPasswordRequest`
-- [ ] `src/features/auth/service.ts` -- `login`, `register`, `activateAccount`, `logout`, `forgotPassword`, `resetPassword`, `me`; uses `publicApi` for public endpoints, `api` for logout and me
-- [ ] `src/features/auth/composables/useAuthMutations.ts` -- `useMutation` wrappers for every auth operation
-- [ ] `src/features/auth/views/LoginView.vue` -- Vuetify `v-form`; inline 401 `v-alert`; returnUrl redirect
-- [ ] `src/features/auth/views/RegisterView.vue` -- 6-field form; password-match cross-field rule
-- [ ] `src/features/auth/views/ActivateAccountView.vue` -- email + 6-digit OTP `v-text-field`; 400 shown in `v-alert`
-- [ ] `src/features/auth/views/ForgotPasswordView.vue` -- email form; always shows success after submit
-- [ ] `src/features/auth/views/ResetPasswordView.vue` -- new_password + confirm; reads `?token=`
-- [ ] `src/features/auth/views/ProfileView.vue` -- current user info, JWT roles/permissions, edit dialog
-- [ ] `src/features/auth/dialogs/EditProfileDialog.vue` -- username + email fields; maps 422 errors
-- [ ] `src/features/auth/auth.routes.ts` -- public auth routes + protected `/profile` route
-- [ ] Tests: login 401 inline error (not a redirect), register 400 field mapping, JWT decoding, session restore, logout clears state when call fails, authenticated guard redirect
+- [x] `src/features/auth/types.ts` -- `RegisterRequest`, `ActivateAccountRequest`, `LoginRequest`, `AuthResponse`, `ForgotPasswordRequest`, `ResetPasswordRequest`
+- [x] `src/features/auth/service.ts` -- `login`, `register`, `activateAccount`, `logout`, `forgotPassword`, `resetPassword`, `me`; uses `publicApi` for public endpoints, `api` for logout and me
+- [x] `src/features/auth/composables/useAuthMutations.ts` -- `useMutation` wrappers for every auth operation
+- [x] `src/features/auth/views/LoginView.vue` -- Vuetify `v-form`; inline 401 `v-alert`; returnUrl redirect
+- [x] `src/features/auth/views/RegisterView.vue` -- 6-field form; password-match cross-field rule
+- [x] `src/features/auth/views/ActivateAccountView.vue` -- email + 6-digit OTP `v-text-field`; 400 shown in `v-alert`
+- [x] `src/features/auth/views/ForgotPasswordView.vue` -- email form; always shows success after submit
+- [x] `src/features/auth/views/ResetPasswordView.vue` -- new_password + confirm; reads `?token=`
+- [x] `src/features/auth/views/ProfileView.vue` -- current user info, JWT roles/permissions, ADMIN-only edit action
+- [x] `src/features/auth/dialogs/EditProfileDialog.vue` -- username + email fields; maps 422 errors
+- [x] `src/features/auth/auth.routes.ts` -- public auth routes + protected `/profile` route
+- [x] Tests: login 401 inline error (not a redirect), register 400 field mapping, JWT decoding, session restore, logout clears state when call fails, authenticated guard redirect
 
 ## feature/rbac
 
@@ -715,7 +723,7 @@ Depends on `feature/products` and `feature/customers`.
 
 ### Authentication and session
 - JWT decode (no library): base64url -> JSON, claims, expiry check
-- `localStorage` for token; session restore at startup
+- `localStorage` or tab-scoped `sessionStorage` for the token; session restore at startup
 - Pinia `auth.ts` as single source of truth; `setActivePinia` for test isolation
 
 ### Server state
