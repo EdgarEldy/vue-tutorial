@@ -3,6 +3,7 @@ import { nextTick, reactive, ref, watch } from 'vue'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
 import { AppError } from '@/types/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 import { useUpdateProfileMutation } from '../composables/useProfile'
 import type { UserResponse } from '../types'
 
@@ -22,6 +23,7 @@ const fieldErrors = ref<Record<string, string>>({})
 const errorMessage = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 const mutation = useUpdateProfileMutation()
+const { show } = useSnackbar()
 const rules = {
   username: [(v: string) => schema.shape.username.safeParse(v).success || 'Username must be 3 to 50 characters'],
   email: [(v: string) => schema.shape.email.safeParse(v).success || 'Enter a valid email address'],
@@ -54,6 +56,12 @@ async function submit(): Promise<void> {
     emit('update:modelValue', false)
   } catch (error) {
     if (error instanceof AppError) {
+      if (error.kind === 'NOT_FOUND') {
+        show('Profile not found.', 'error')
+        emit('update:modelValue', false)
+        emit('reload')
+        return
+      }
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
       if (error.kind !== 'FORBIDDEN' && error.kind !== 'UNAUTHENTICATED') errorMessage.value = error.message
