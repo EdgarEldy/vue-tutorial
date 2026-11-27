@@ -225,7 +225,7 @@ async function signOut(): Promise<void> {
       </v-menu>
     </v-app-bar>
 
-    <v-main class="shell-main">
+    <v-main class="shell-main" :class="{ 'shell-main--drawer-open': drawer && !display.mobile.value }">
       <div v-if="route.path === '/'" class="dashboard-content">
         <v-alert type="info" variant="tonal" class="mb-4">
           Demo data: the figures and orders below are examples, not live store data.
@@ -399,7 +399,11 @@ async function signOut(): Promise<void> {
 
 .shell-main {
   min-width: 0;
-  padding: calc(64px + 3rem) 3rem 2rem calc(248px + 3rem);
+  padding: calc(64px + 3rem) 3rem 2rem;
+}
+
+.shell-main--drawer-open {
+  padding-left: calc(248px + 3rem);
 }
 
 .dashboard-content {
@@ -504,7 +508,11 @@ async function signOut(): Promise<void> {
 
 @media (max-width: 1100px) {
   .shell-main {
-    padding: calc(64px + 2rem) 2rem 1.75rem calc(248px + 2rem);
+    padding: calc(64px + 2rem) 2rem 1.75rem;
+  }
+
+  .shell-main--drawer-open {
+    padding-left: calc(248px + 2rem);
   }
 
   .metrics-grid {
