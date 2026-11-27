@@ -1,4 +1,4 @@
-import type { Directive } from 'vue'
+import { ref, watchEffect, type Directive, type Ref, type WatchStopHandle } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 
 /**
@@ -6,6 +6,8 @@ import { useAuthStore } from '@/stores/auth'
  */
 interface PermissionElementState {
   anchor: Comment
+  permission: Ref<string>
+  stop: WatchStopHandle
 }
 
 const elementStates = new WeakMap<HTMLElement, PermissionElementState>()
@@ -38,16 +40,23 @@ export const permissionDirective: Directive<HTMLElement, string> = {
   mounted(element, binding) {
     const anchor = document.createComment('v-permission')
     element.parentNode?.insertBefore(anchor, element)
-    elementStates.set(element, { anchor })
-
     const authStore = useAuthStore()
+    const permission = ref(binding.value)
+    // Watch claims directly: a store change need not rerender the host component.
+    const stop = watchEffect(() => {
+      renderPermissionElement(element, authStore.hasPermission(permission.value))
+    }, { flush: 'sync' })
+    elementStates.set(element, { anchor, permission, stop })
     renderPermissionElement(element, authStore.hasPermission(binding.value))
   },
   updated(element, binding) {
-    const authStore = useAuthStore()
-    renderPermissionElement(element, authStore.hasPermission(binding.value))
+    const state = elementStates.get(element)
+    if (state) state.permission.value = binding.value
   },
   beforeUnmount(element) {
+    const state = elementStates.get(element)
+    state?.stop()
+    state?.anchor.remove()
     elementStates.delete(element)
   },
 }
