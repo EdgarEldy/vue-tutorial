@@ -1,20 +1,9 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { getActivePinia } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
 import { mapApiError } from '@/utils/errorMapper'
 
-const TOKEN_STORAGE_KEY = 'vue-tutorial-token'
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-
-/**
- * Reads the persisted access token without coupling the transport plugin to Pinia startup.
- * @returns The stored token, or `null` when storage is unavailable or empty.
- */
-function readStoredToken(): string | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage.getItem(TOKEN_STORAGE_KEY)
-  } catch {
-    return null
-  }
-}
 
 /**
  * Adds the access token to requests from the authenticated API client.
@@ -22,7 +11,12 @@ function readStoredToken(): string | null {
  * @returns The same configuration with an Authorization header when a token exists.
  */
 function addBearerToken(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
-  const token = readStoredToken()
+  // The store is authoritative after restoration, even if localStorage cannot be written.
+  const pinia = getActivePinia()
+  if (!pinia) return config
+  const authStore = useAuthStore(pinia)
+  authStore.restoreSession()
+  const token = authStore.isAuthenticated ? authStore.token : null
   if (token) config.headers.set('Authorization', `Bearer ${token}`)
   return config
 }
@@ -82,7 +76,7 @@ export const api = axios.create({ baseURL })
  */
 export const publicApi = axios.create({ baseURL })
 
-// Axios request interceptors run before each request, so the latest stored token is used.
+// Axios request interceptors run before each request, so the current session is used.
 api.interceptors.request.use(addBearerToken)
 
 // Both clients normalize errors, while only the protected client receives auth headers.
