@@ -38,7 +38,7 @@ describe('LoginView', () => {
     sessionStorage.clear()
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   })
-  afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
+  afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
   it('reveals and hides the password without submitting the form', async () => {
     const { view } = await setup()
@@ -102,5 +102,24 @@ describe('LoginView', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe('/categories'))
     expect(sessionStorage.getItem('vue-tutorial-token')).toBe(accessToken)
     expect(localStorage.getItem('vue-tutorial-token')).toBeNull()
+  })
+
+  it('does not navigate when the new account cannot replace the existing session', async () => {
+    const accessToken = jwt()
+    server.use(http.post('*/api/v1/auth/login', () => HttpResponse.json({
+      success: true, data: { access_token: accessToken, refresh_token: 'refresh', token_type: 'Bearer', expires_in: 3600 },
+    })))
+    const { view, router } = await setup('/login')
+    const store = useAuthStore()
+    const previous = `header.${btoa(JSON.stringify({ sub: 'other', jti: 'other', roles: [], permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`
+    store.setToken(previous)
+    vi.spyOn(store, 'setToken').mockImplementation(() => {})
+    await fireEvent.update(view.getByLabelText('Email'), 'alex@example.com')
+    await fireEvent.update(view.getByLabelText('Password'), 'example')
+    await fireEvent.click(view.getByRole('button', { name: 'Sign in' }))
+
+    await view.findByText('Unable to establish a valid session. Please try again.')
+    expect(store.token).toBe(previous)
+    expect(router.currentRoute.value.path).toBe('/login')
   })
 })
