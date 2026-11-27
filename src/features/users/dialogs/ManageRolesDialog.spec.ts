@@ -13,14 +13,14 @@ const roles = [1, 2, 3].map(id => ({ id, role_name: `ROLE_${id}`, permissions: [
 const user = { id: 12, first_name: 'Alex', last_name: 'Lee', username: 'alex', email: 'alex@example.com', enabled: true, account_locked: false, roles: roles.slice(0, 2) }
 const token = `header.${btoa(JSON.stringify({ sub: 'alex', jti: 'roles-dialog', roles: ['ADMIN'], permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`
 
-async function setup() {
+async function setup(open = false) {
   const pinia = createPinia()
   setActivePinia(pinia)
   useAuthStore().setToken(token)
-  const view = render(ManageRolesDialog, { props: { user: { ...user, roles: [] }, modelValue: false }, global: { plugins: [
+  const view = render(ManageRolesDialog, { props: { user: { ...user, roles: [] }, modelValue: open }, global: { plugins: [
     pinia, [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }) }], createVuetify({ components }),
   ] } })
-  await view.rerender({ modelValue: true })
+  if (!open) await view.rerender({ modelValue: true })
   await screen.findByLabelText('ROLE_1')
   await waitFor(() => expect((screen.getByLabelText('ROLE_1') as HTMLInputElement).checked).toBe(true))
   return view
@@ -42,6 +42,13 @@ describe('ManageRolesDialog', () => {
     )
   })
   afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
+
+  it('initializes an open dialog from fetched user detail rather than the list row', async () => {
+    await setup(true)
+    expect((screen.getByLabelText('ROLE_1') as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByLabelText('ROLE_2') as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+  })
 
   it('disables save until the detail assignment changes and sends only the diff', async () => {
     let body: unknown
