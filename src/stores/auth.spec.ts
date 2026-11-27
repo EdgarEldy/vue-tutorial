@@ -23,11 +23,13 @@ describe('auth store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     window.localStorage.clear()
+    window.sessionStorage.clear()
   })
 
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+    window.sessionStorage.clear()
   })
 
   it('decodes and persists a valid token when setting the session', () => {
@@ -52,6 +54,40 @@ describe('auth store', () => {
     expect(store.claims).toBeNull()
     expect(store.isAuthenticated).toBe(false)
     expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+  })
+
+  it('restores a tab-scoped session without making it persistent', () => {
+    const token = createToken()
+    const store = useAuthStore()
+    store.setToken(token, false)
+    expect(window.sessionStorage.getItem('vue-tutorial-token')).toBe(token)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+
+    setActivePinia(createPinia())
+    const restored = useAuthStore()
+    restored.restoreSession()
+
+    expect(restored.token).toBe(token)
+    expect(window.sessionStorage.getItem('vue-tutorial-token')).toBe(token)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+    restored.clearToken()
+    expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
+  })
+
+  it('removes credentials from the other storage when changing persistence', () => {
+    const store = useAuthStore()
+    const token = createToken()
+
+    store.setToken(token, true)
+    store.setToken(token, false)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+    expect(window.sessionStorage.getItem('vue-tutorial-token')).toBe(token)
+    store.setToken(token, true)
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBe(token)
+    expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
+    store.clearToken()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
+    expect(window.sessionStorage.getItem('vue-tutorial-token')).toBeNull()
   })
 
   it('clears the storage warning once a removal succeeds', () => {
