@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { roleDirective as vRole } from '@/directives/role'
-import { useSnackbar } from '@/composables/useSnackbar'
 import { AppError } from '@/types/api'
 import { useProfile } from '@/features/auth/composables/useProfile'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -12,14 +11,13 @@ import { useUsers } from '../composables/useUsers'
 import { useDeleteUserMutation, useLockUserMutation, useUnlockUserMutation } from '../composables/useUserMutations'
 import type { UserResponse } from '../types'
 
-const { data: currentUser } = useProfile()
-const snackbar = useSnackbar()
+const { data: currentUser, isError: profileError, refetch: refetchProfile } = useProfile()
 const page = ref(1)
 const size = ref(10)
 const sort = ref('')
 // Vuetify pages start at one, while the API expects zero-based page numbers.
 const params = computed(() => ({ page: page.value - 1, size: size.value, sort: sort.value }))
-const { data, isLoading, isError, refetch } = useUsers(params)
+const { data, isFetching, isPlaceholderData, isError, refetch } = useUsers(params)
 const deleteMutation = useDeleteUserMutation()
 const lockMutation = useLockUserMutation()
 const unlockMutation = useUnlockUserMutation()
@@ -43,10 +41,8 @@ const headers = [
  * @returns Nothing; the alert or snackbar is updated.
  */
 function showError(error: unknown): void {
-  if (error instanceof AppError && error.kind === 'FORBIDDEN') {
-    snackbar.show('Accès interdit', 'error')
-    return
-  }
+  // The Axios interceptor owns 401 redirects and the single 403 notification.
+  if (error instanceof AppError && ['FORBIDDEN', 'UNAUTHENTICATED'].includes(error.kind)) return
   if (error instanceof AppError && ['BUSINESS_RULE', 'VALIDATION', 'NOT_FOUND', 'CONFLICT'].includes(error.kind)) {
     actionError.value = error.message
   } else {
@@ -109,18 +105,20 @@ async function confirmDelete(): Promise<void> {
       <span class="text-body-2 text-medium-emphasis">{{ data?.totalElements ?? 0 }} users total</span>
     </div>
     <ErrorBanner v-if="isError" message="Unable to load users." @retry="refetch()" />
+    <ErrorBanner v-if="profileError && !currentUser" title="Unable to verify your account" message="Locking is disabled until your account can be verified." @retry="refetchProfile()" />
     <v-alert v-if="actionError && !deleteOpen" type="error" variant="tonal" class="mb-4" closable @click:close="actionError = ''">
       {{ actionError }}
       <v-btn v-if="retryUser" variant="text" @click="toggleLock(retryUser)">Retry</v-btn>
     </v-alert>
     <!-- Server pagination avoids sorting or slicing the current page locally. -->
     <v-data-table-server
+      v-if="!isError"
       v-model:page="page"
       v-model:items-per-page="size"
       :headers="headers"
-      :items="data?.content ?? []"
+      :items="isPlaceholderData ? [] : data?.content ?? []"
       :items-length="data?.totalElements ?? 0"
-      :loading="isLoading"
+      :loading="isFetching"
       :items-per-page-options="[10, 25, 50, 100]"
       class="rounded-lg"
     >
