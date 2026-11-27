@@ -1,7 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient, type UseMutationReturnType } from '@tanstack/vue-query'
 import { useAuthStore } from '@/stores/auth'
 import * as rolesService from '../service'
-import type { RoleRequest, UpdateRolePermissionsRequest } from '../types'
+import type { RoleRequest, RoleResponse, UpdateRolePermissionsRequest } from '../types'
+
+type RoleMutation<Result, Variables> = UseMutationReturnType<Result, Error, Variables, { sessionId: string | undefined }>
 
 /** Identifies the role and name to update. */
 export interface RoleUpdateVariables {
@@ -45,7 +47,7 @@ function useRoleMutation<Variables, Result>(mutationFn: (variables: Variables) =
  * Creates a role and refreshes the current session's related caches.
  * @returns A mutation accepting the role request.
  */
-export function useCreateRoleMutation() {
+export function useCreateRoleMutation(): RoleMutation<RoleResponse, RoleRequest> {
   return useRoleMutation(rolesService.create)
 }
 
@@ -53,7 +55,7 @@ export function useCreateRoleMutation() {
  * Updates a role without embedding UI behavior in the service.
  * @returns A mutation accepting the role identifier and request.
  */
-export function useUpdateRoleMutation() {
+export function useUpdateRoleMutation(): RoleMutation<RoleResponse, RoleUpdateVariables> {
   return useRoleMutation(({ id, request }: RoleUpdateVariables) => rolesService.update(id, request))
 }
 
@@ -61,7 +63,7 @@ export function useUpdateRoleMutation() {
  * Deletes a role, preserving server rejections for the dialog.
  * @returns A mutation accepting the role identifier.
  */
-export function useDeleteRoleMutation() {
+export function useDeleteRoleMutation(): RoleMutation<void, number> {
   return useRoleMutation(rolesService.delete)
 }
 
@@ -69,6 +71,6 @@ export function useDeleteRoleMutation() {
  * Applies permission changes using the caller's diff.
  * @returns A mutation accepting the role identifier and permission diff.
  */
-export function useUpdateRolePermissionsMutation() {
+export function useUpdateRolePermissionsMutation(): RoleMutation<RoleResponse, RolePermissionsVariables> {
   return useRoleMutation(({ id, request }: RolePermissionsVariables) => rolesService.updatePermissions(id, request))
 }
