@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@mdi/font": "^7",
     "@tanstack/vue-query": "^5",
     "axios": "^1",
     "pinia": "^3",
