@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '@/plugins/axios'
+import { AppError } from '@/types/api'
 import { decodeJwt, type JwtClaims } from '@/utils/jwt'
 
 const TOKEN_STORAGE_KEY = 'vue-tutorial-token'
@@ -120,21 +121,29 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Verifies a restored session without replacing a newer login on a delayed failure.
-   * @returns Whether verification succeeded or no session needed verification.
+   * Verifies a restored session while preserving credentials for retryable transport failures.
+   * @returns The verification outcome so the app can retry unavailable requests.
    */
-  async function verifyRestoredSession(): Promise<boolean> {
+  async function verifyRestoredSession(): Promise<'valid' | 'unauthenticated' | 'unavailable'> {
     restoreSession()
     const restoredToken = token.value
-    if (!restoredToken) return true
+    if (!restoredToken) return 'valid'
 
     try {
       await api.get('/auth/me')
-      return true
-    } catch {
-      if (token.value !== restoredToken && token.value !== null) return true
-      clearToken()
-      return false
+      return 'valid'
+    } catch (error) {
+      if (token.value !== restoredToken) {
+        if (token.value !== null) return 'valid'
+        return error instanceof AppError && error.kind === 'UNAUTHENTICATED'
+          ? 'unauthenticated'
+          : 'valid'
+      }
+      if (error instanceof AppError && error.kind === 'UNAUTHENTICATED') {
+        clearToken()
+        return 'unauthenticated'
+      }
+      return 'unavailable'
     }
   }
 
