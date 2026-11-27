@@ -391,10 +391,9 @@ Each `features/<name>/` folder contains:
 
 - `login` returns `access_token`. With Remember me selected (the default), store it in
   `localStorage`; otherwise, store it in `sessionStorage` for the current tab. A tab-scoped
-  session does not remove a persistent session belonging to another account. Switching from
-  this tab's persistent session to a temporary one removes the previous stored token.
-  Signing out suppresses persistent fallback in that tab so another account is not restored
-  there automatically.
+  session does not remove a persistent session shared with other tabs. New tabs can still
+  restore that persistent session. Signing out suppresses persistent fallback in the current
+  tab so another account is not restored there automatically.
 - `src/utils/jwt.ts` decodes the payload (base64url -> JSON, no signature check) into
   `{ sub, roles, permissions, exp, jti }`.
 - `src/stores/auth.ts` (Pinia) exposes: `token`, `claims`, `roles`, `permissions`, `isAuthenticated`,
