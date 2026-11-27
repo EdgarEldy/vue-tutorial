@@ -1,6 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient, type UseMutationReturnType } from '@tanstack/vue-query'
 import { useAuthStore } from '@/stores/auth'
 import * as permissionsService from '../service'
+import type { PermissionRequest, PermissionResponse } from '../types'
+
+type PermissionMutation<Result, Variables> = UseMutationReturnType<Result, Error, Variables, { sessionId: string | undefined }>
 
 /**
  * Shares session-safe cache invalidation for permission operations.
@@ -33,7 +36,7 @@ function usePermissionMutation<Variables, Result>(mutationFn: (variables: Variab
  * Creates a permission and refreshes the current session's related caches.
  * @returns A mutation accepting the permission request.
  */
-export function useCreatePermissionMutation() {
+export function useCreatePermissionMutation(): PermissionMutation<PermissionResponse, PermissionRequest> {
   return usePermissionMutation(permissionsService.create)
 }
 
@@ -41,6 +44,6 @@ export function useCreatePermissionMutation() {
  * Deletes a permission while preserving assignment conflicts for the caller.
  * @returns A mutation accepting the permission identifier.
  */
-export function useDeletePermissionMutation() {
+export function useDeletePermissionMutation(): PermissionMutation<void, number> {
   return usePermissionMutation(permissionsService.delete)
 }
