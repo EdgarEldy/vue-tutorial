@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
 import { useSnackbar } from '@/composables/useSnackbar'
@@ -22,6 +22,9 @@ const mutation = useUpdateUserMutation()
 const userId = computed(() => props.modelValue ? props.user?.id ?? null : null)
 const { refetch: refetchUser } = useUser(userId)
 const { show } = useSnackbar()
+let generation = 0
+let reloadGeneration = 0
+onBeforeUnmount(() => { generation++ })
 const rules = {
   username: [(value: string) => schema.shape.username.safeParse(value).success || 'Username must be 3 to 50 characters'],
   email: [(value: string) => schema.shape.email.safeParse(value).success || 'Enter a valid email address'],
@@ -29,6 +32,7 @@ const rules = {
 
 // An immediate watcher covers dialogs mounted open; the ID avoids erasing edits on cache refresh.
 watch([() => props.modelValue, () => props.user?.id], ([open]) => {
+  generation++
   const user = props.user
   if (!open || !user) return
   values.username = user.username
@@ -37,7 +41,7 @@ watch([() => props.modelValue, () => props.user?.id], ([open]) => {
   message.value = ''
   errorKind.value = null
   form.value?.resetValidation()
-}, { immediate: true })
+}, { immediate: true, flush: 'sync' })
 
 /**
  * Validates and saves the account while preserving the draft on backend errors.
@@ -45,18 +49,23 @@ watch([() => props.modelValue, () => props.user?.id], ([open]) => {
  */
 async function submit(): Promise<void> {
   if (!props.user || mutation.isPending.value) return
+  const opening = generation
   fieldErrors.value = {}
   message.value = ''
   errorKind.value = null
   await nextTick()
-  if (!(await form.value?.validate())?.valid || !props.user) return
+  if (opening !== generation || !(await form.value?.validate())?.valid || opening !== generation || !props.user) return
   try {
     await mutation.mutateAsync({ id: props.user.id, request: { ...values } })
+    if (opening !== generation) return
     emit('update:modelValue', false)
   } catch (error) {
+    if (opening !== generation) return
     if (error instanceof AppError) {
-      if (error.kind === 'FORBIDDEN') {
-        show('Accès interdit', 'error')
+      if (error.kind === 'FORBIDDEN') return
+      if (error.kind === 'NOT_FOUND') {
+        show('User no longer exists.', 'error')
+        emit('update:modelValue', false)
         return
       }
 
@@ -75,7 +84,15 @@ async function submit(): Promise<void> {
 async function reload(): Promise<void> {
   const expectedId = userId.value
   if (expectedId === null) return
-  const { data, isSuccess } = await refetchUser()
+  const opening = generation
+  const request = ++reloadGeneration
+  const { data, isSuccess, error } = await refetchUser()
+  if (opening !== generation || request !== reloadGeneration) return
+  if (error instanceof AppError && error.kind === 'NOT_FOUND') {
+    show('User no longer exists.', 'error')
+    emit('update:modelValue', false)
+    return
+  }
   if (!isSuccess || !data || userId.value !== expectedId) {
     message.value = 'Unable to reload the user. Please try again.'
     return
@@ -90,9 +107,9 @@ async function reload(): Promise<void> {
 </script>
 
 <template>
-  <v-dialog :model-value="modelValue" :persistent="mutation.isPending.value" max-width="500" @update:model-value="emit('update:modelValue', $event)">
+  <v-dialog :model-value="modelValue" aria-labelledby="edit-user-title" :persistent="mutation.isPending.value" max-width="500" @update:model-value="emit('update:modelValue', $event)">
     <v-card rounded="lg">
-      <v-card-title class="pa-6 pb-2">Edit user</v-card-title>
+      <v-card-title id="edit-user-title" class="pa-6 pb-2">Edit user</v-card-title>
       <v-card-text>
         <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
           {{ message }}
