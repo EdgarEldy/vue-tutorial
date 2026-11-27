@@ -21,6 +21,7 @@ export const useAuthStore = defineStore('auth', () => {
   // ref() keeps the token reactive so authentication state updates trigger Vue renders.
   const token = ref<string | null>(null)
   const claims = ref<JwtClaims | null>(null)
+  const storageError = ref(false)
   let sessionInitialized = false
   let expiryTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -53,6 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
         window.localStorage.setItem(TOKEN_STORAGE_KEY, accessToken)
       }
     } catch {
+      storageError.value = true
       console.error('Unable to persist the current session; stored credentials may be stale.')
     }
   }
@@ -70,6 +72,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       if (typeof window !== 'undefined') window.localStorage.removeItem(TOKEN_STORAGE_KEY)
     } catch {
+      storageError.value = true
       console.error('Unable to remove the stored session. It may remain after reload.')
     }
   }
@@ -102,6 +105,7 @@ export const useAuthStore = defineStore('auth', () => {
         storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY)
       }
     } catch {
+      storageError.value = true
       console.error('Unable to read the stored session.')
       clearToken()
       return
@@ -166,6 +170,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     token,
     claims,
+    storageError,
     roles,
     permissions,
     isAuthenticated,
