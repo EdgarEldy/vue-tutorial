@@ -68,6 +68,19 @@ describe('RolesView', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
+  it('requests the next server page from the table paginator', async () => {
+    const pages: string[] = []
+    server.use(http.get('*/api/v1/roles', ({ request }) => {
+      const current = new URL(request.url).searchParams.get('page') ?? ''
+      if (new URL(request.url).searchParams.get('size') === '10') pages.push(current)
+      return HttpResponse.json({ success: true, data: { ...page([role]), page: Number(current), totalElements: 21, totalPages: 3 } })
+    }))
+    const view = setup()
+    await view.findByText('OPERATORS')
+    await fireEvent.click(view.getByRole('button', { name: /next page/i }))
+    await waitFor(() => expect(pages).toContain('1'))
+  })
+
   it('hides admin actions for a non-admin session', async () => {
     const view = setup([])
     await waitFor(() => expect(view.queryByRole('button', { name: 'New Role' })).toBeNull())
