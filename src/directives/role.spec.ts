@@ -63,6 +63,7 @@ describe('v-role directive', () => {
 
   it('restores a hidden element in place when the role becomes available', async () => {
     const store = useAuthStore(pinia)
+    store.setToken(createToken([]))
     const view = render(RoleHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
 
     expect(view.queryByTestId('role-action')).toBeNull()
