@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { api } from '@/plugins/axios'
 import { decodeJwt, type JwtClaims } from '@/utils/jwt'
 
 const TOKEN_STORAGE_KEY = 'vue-tutorial-token'
@@ -67,6 +68,20 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
+   * Blacklists the current token when possible, then clears the local session regardless of response.
+   * @returns A promise that settles after the logout request and local cleanup complete.
+   */
+  async function logout(): Promise<void> {
+    try {
+      await api.post('/auth/logout')
+    } catch {
+      // Local sign-out must still complete when the backend cannot be reached.
+    } finally {
+      clearToken()
+    }
+  }
+
+  /**
    * Restores a still-valid session from the single documented localStorage key.
    * @returns Nothing; absent, malformed or expired stored credentials leave a clean session.
    */
@@ -112,6 +127,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     setToken,
     clearToken,
+    logout,
     restoreSession,
     hasRole,
     hasPermission,
