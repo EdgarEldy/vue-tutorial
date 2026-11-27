@@ -42,7 +42,11 @@ describe('RolesView', () => {
 
   it('shows an error and retries the list', async () => {
     let calls = 0
-    server.use(http.get('*/api/v1/roles', () => {
+    server.use(http.get('*/api/v1/roles', ({ request }) => {
+      // Closed dialogs also query the full role list; isolate failures to the table page.
+      if (new URL(request.url).searchParams.get('size') !== '10') {
+        return HttpResponse.json({ success: true, data: page([role]) })
+      }
       calls++
       return calls === 1 ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json({ success: true, data: page([role]) })
     }))
