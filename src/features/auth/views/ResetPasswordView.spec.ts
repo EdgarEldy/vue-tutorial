@@ -35,6 +35,26 @@ describe('ResetPasswordView', () => {
   })
   afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
 
+  it('toggles new and confirmation password visibility independently', async () => {
+    const { view } = await setup()
+    const password = view.getByLabelText('New password')
+    const confirmation = view.getByLabelText('Confirm password')
+    await fireEvent.update(password, 'example')
+    await fireEvent.update(confirmation, 'example')
+    expect(password.getAttribute('type')).toBe('password')
+    expect(confirmation.getAttribute('type')).toBe('password')
+
+    await fireEvent.click(view.getByRole('button', { name: 'Show new password' }))
+    expect(password.getAttribute('type')).toBe('text')
+    expect(confirmation.getAttribute('type')).toBe('password')
+    await fireEvent.click(view.getByRole('button', { name: 'Show confirm password' }))
+    expect(confirmation.getAttribute('type')).toBe('text')
+    await fireEvent.click(view.getByRole('button', { name: 'Hide confirm password' }))
+    expect(password.getAttribute('type')).toBe('text')
+    expect(confirmation.getAttribute('type')).toBe('password')
+    expect((password as HTMLInputElement).value).toBe('example')
+  })
+
   it('rejects a mismatched confirmation without calling the API', async () => {
     let calls = 0
     server.use(http.post('*/api/v1/auth/reset-password', () => { calls++; return new HttpResponse(null) }))
