@@ -26,7 +26,7 @@ const { show } = useSnackbar()
 const rules = [(value: string) => schema.shape.role_name.safeParse(value).success || 'Role name is required']
 
 // An immediate watcher handles an initially open dialog; role IDs preserve drafts across cache refreshes.
-watch(() => [props.modelValue, props.role?.id] as const, ([open]) => {
+watch([() => props.modelValue, () => props.role?.id], ([open]) => {
   if (!open) return
   values.role_name = props.role?.role_name ?? ''
   fieldErrors.value = {}
