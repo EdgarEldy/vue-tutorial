@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSnackbar } from '@/composables/useSnackbar'
 
 const authStore = useAuthStore()
-const verificationStatus = ref<'idle' | 'unauthenticated' | 'unavailable'>('idle')
+const verificationStatus = ref<'idle' | 'valid' | 'unauthenticated' | 'unavailable'>('idle')
 const { visible: snackbarVisible, message: snackbarMessage, color: snackbarColor } = useSnackbar()
 
 /**
