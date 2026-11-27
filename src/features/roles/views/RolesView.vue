@@ -74,11 +74,11 @@ async function remove(): Promise<void> {
     <ErrorBanner v-if="isError" message="Unable to load roles." @retry="refetch()" />
     <!-- The API owns pagination; each table page maps to a distinct query key. -->
     <v-data-table-server v-model:page="page" v-model:items-per-page="size" :headers="headers" :items="data?.content ?? []" :items-length="data?.totalElements ?? 0" :loading="isLoading" :items-per-page-options="[10, 25, 50, 100]" class="rounded-lg">
-      <template #item.role_name="{ item }"><strong>{{ item.role_name }}</strong></template>
-      <template #item.permissions="{ item }">
+      <template #[`item.role_name`]="{ item }"><strong>{{ item.role_name }}</strong></template>
+      <template #[`item.permissions`]="{ item }">
         <v-chip size="small" color="primary">{{ item.permissions.length }} permissions</v-chip>
       </template>
-      <template #item.actions="{ item }">
+      <template #[`item.actions`]="{ item }">
         <span v-role="'ADMIN'">
         <v-menu>
           <template #activator="{ props }"><v-btn v-bind="props" icon="mdi-dots-vertical" variant="text" aria-label="Role actions" /></template>
