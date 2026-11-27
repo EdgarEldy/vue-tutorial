@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { AppError } from '@/types/api'
 import { useUpdateUserMutation } from '../composables/useUserMutations'
+import { useUser } from '../composables/useUsers'
 import type { UserResponse } from '../types'
 
 /** Controls the editor and identifies the account without mutating its parent-owned row. */
@@ -18,6 +19,8 @@ const fieldErrors = ref<Record<string, string>>({})
 const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 const mutation = useUpdateUserMutation()
+const userId = computed(() => props.modelValue ? props.user?.id ?? null : null)
+const { refetch: refetchUser } = useUser(userId)
 const { show } = useSnackbar()
 const rules = {
   username: [(value: string) => schema.shape.username.safeParse(value).success || 'Username must be 3 to 50 characters'],
@@ -55,6 +58,26 @@ async function submit(): Promise<void> {
         show('Accès interdit', 'error')
         return
       }
+
+      /**
+       * Replaces a conflicting draft with the latest documented user detail.
+       * @returns A promise that settles after the reload request.
+       */
+      async function reload(): Promise<void> {
+        const expectedId = userId.value
+        if (expectedId === null) return
+        const { data, isSuccess } = await refetchUser()
+        if (!isSuccess || !data || userId.value !== expectedId) {
+          message.value = 'Unable to reload the user. Please try again.'
+          return
+        }
+        values.username = data.username
+        values.email = data.email
+        fieldErrors.value = {}
+        message.value = ''
+        errorKind.value = null
+        form.value?.resetValidation()
+      }
       if (error.kind === 'UNAUTHENTICATED') return
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
@@ -71,7 +94,7 @@ async function submit(): Promise<void> {
       <v-card-text>
         <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
           {{ message }}
-          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="emit('update:modelValue', false)">Reload</v-btn>
+          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="reload">Reload</v-btn>
         </v-alert>
         <v-form id="edit-user-form" ref="form" @submit.prevent="submit">
           <v-text-field v-model="values.username" label="Username" variant="outlined" class="full-width" :rules="rules.username" :error-messages="fieldErrors.username" />
