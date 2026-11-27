@@ -64,9 +64,16 @@ describe('EditUserDialog', () => {
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
 
-  // The dialog currently initializes its draft only after a closed-to-open transition.
-  it.fails('prefills an editor mounted initially open', async () => {
+  it('prefills an editor mounted initially open', async () => {
     await setup(true)
     expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('alex')
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('alex@example.com')
+  })
+
+  it('keeps unsaved changes when the same user is refreshed', async () => {
+    const view = await setup(true)
+    await fireEvent.update(screen.getByLabelText('Username'), 'draft-name')
+    await view.rerender({ user: { ...user, email: 'new@example.com' } })
+    expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('draft-name')
   })
 })
