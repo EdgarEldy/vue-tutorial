@@ -71,6 +71,17 @@ describe('UsersView', () => {
     expect(lockCalls).toBe(0)
   })
 
+  it('renders accounts with missing names instead of crashing the table', async () => {
+    server.use(http.get('*/api/v1/users', () => HttpResponse.json({
+      success: true, data: { ...page([]), content: [{ ...user, first_name: null, last_name: null }], totalElements: 1 },
+    })))
+    const view = setup()
+
+    await view.findByText('alex')
+    expect(view.getByText('alex@example.com')).toBeTruthy()
+    expect(view.getByRole('button', { name: 'User actions' })).toBeTruthy()
+  })
+
   it('requests the next server page when table pagination changes', async () => {
     const pages: string[] = []
     let release: (() => void) | undefined
