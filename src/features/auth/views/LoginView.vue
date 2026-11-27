@@ -13,6 +13,7 @@ type FormValues = z.infer<typeof schema>
 
 const form = ref<VForm>()
 const passwordVisible = ref(false)
+const rememberMe = ref(true)
 // reactive() makes field changes available to both Vuetify and the submit handler.
 const values = reactive<FormValues>({ email: '', password: '' })
 const fieldErrors = ref<Record<string, string>>({})
@@ -39,7 +40,7 @@ async function submit(): Promise<void> {
   if (!result?.valid) return
   try {
     const response = await mutation.mutateAsync({ ...values })
-    auth.setToken(response.access_token)
+    auth.setToken(response.access_token, rememberMe.value)
     if (!auth.isAuthenticated) {
       errorMessage.value = 'Unable to establish a valid session. Please try again.'
       return
@@ -77,6 +78,7 @@ async function submit(): Promise<void> {
             <PasswordVisibilityToggle :visible="passwordVisible" label="Password" @toggle="passwordVisible = !passwordVisible" />
           </template>
         </v-text-field>
+        <v-checkbox v-model="rememberMe" label="Remember me" density="compact" hide-details />
         <div class="text-right mb-5"><RouterLink to="/forgot-password">Forgot password?</RouterLink></div>
         <v-btn type="submit" color="primary" block size="large" :loading="mutation.isPending.value">Sign in</v-btn>
       </v-form>
