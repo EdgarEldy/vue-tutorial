@@ -70,10 +70,12 @@ async function remove(): Promise<void> {
     <v-data-table-server v-model:page="page" v-model:items-per-page="size" :headers="headers" :items="data?.content ?? []" :items-length="data?.totalElements ?? 0" :loading="isLoading" class="rounded-lg">
       <template #item.permission="{ item }"><code>{{ item.resource }}:{{ item.action }}</code></template>
       <template #item.actions="{ item }">
-        <v-menu v-role="'ADMIN'">
+        <span v-role="'ADMIN'">
+        <v-menu>
           <template #activator="{ props }"><v-btn v-bind="props" icon="mdi-dots-vertical" variant="text" aria-label="Permission actions" /></template>
           <v-list><v-list-item title="Delete" class="text-error" @click="confirm(item)" /></v-list>
         </v-menu>
+        </span>
       </template>
       <template #no-data>No permissions found.</template>
     </v-data-table-server>
