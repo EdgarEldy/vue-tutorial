@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { AppError } from '@/types/api'
+import { roleDirective as vRole } from '@/directives/role'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import EditProfileDialog from '../dialogs/EditProfileDialog.vue'
@@ -24,7 +25,7 @@ const editing = ref(false)
       <v-card variant="flat" class="profile-card">
         <div class="card-heading">
           <h2>Personal info</h2>
-          <v-btn v-if="auth.isAdmin" variant="outlined" color="primary" @click="editing = true">Edit</v-btn>
+          <v-btn v-role="'ADMIN'" variant="outlined" color="primary" @click="editing = true">Edit</v-btn>
         </div>
         <p v-if="!auth.isAdmin" class="profile-edit-notice">
           Only administrators can edit profile information.
