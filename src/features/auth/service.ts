@@ -7,6 +7,7 @@ import type {
   LoginRequest,
   RegisterRequest,
   ResetPasswordRequest,
+  UpdateProfileRequest,
   UserResponse,
 } from './types'
 
@@ -73,5 +74,16 @@ export async function resetPassword(token: string, request: ResetPasswordRequest
  */
 export async function me(): Promise<UserResponse> {
   const response = await api.get<ApiResponse<UserResponse>>('/auth/me')
+  return response.data.data
+}
+
+/**
+ * Updates the current account through the documented authenticated user endpoint.
+ * @param id - The current account identifier returned by the me endpoint.
+ * @param request - The editable account fields.
+ * @returns The unwrapped updated account.
+ */
+export async function updateProfile(id: number, request: UpdateProfileRequest): Promise<UserResponse> {
+  const response = await api.put<ApiResponse<UserResponse>>(`/users/${id}`, request)
   return response.data.data
 }
