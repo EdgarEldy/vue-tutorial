@@ -35,11 +35,12 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => roles.value.includes('ADMIN'))
 
   /**
-   * Decodes and persists a valid access token for subsequent API calls and page reloads.
+   * Decodes and stores a valid access token for subsequent API calls and page reloads.
    * @param accessToken - The JWT returned by the authentication endpoint.
+   * @param remember - Whether to persist the session beyond the current browser tab.
    * @returns Nothing; invalid or expired input clears the current session.
    */
-  function setToken(accessToken: string): void {
+  function setToken(accessToken: string, remember = true): void {
     sessionInitialized = true
     const decodedClaims = decodeJwt(accessToken)
     if (!decodedClaims || isExpired(decodedClaims)) {
@@ -50,14 +51,23 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = accessToken
     claims.value = decodedClaims
     scheduleExpiry(decodedClaims.exp)
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(TOKEN_STORAGE_KEY, accessToken)
-        storageError.value = false
+    if (typeof window !== 'undefined') {
+      let failed = false
+      try {
+        const previousStorage = remember ? window.sessionStorage : window.localStorage
+        previousStorage.removeItem(TOKEN_STORAGE_KEY)
+      } catch {
+        failed = true
+        console.error('Unable to remove the previous session; stored credentials may be stale.')
       }
-    } catch {
-      storageError.value = true
-      console.error('Unable to persist the current session; stored credentials may be stale.')
+      try {
+        const selectedStorage = remember ? window.localStorage : window.sessionStorage
+        selectedStorage.setItem(TOKEN_STORAGE_KEY, accessToken)
+      } catch {
+        failed = true
+        console.error('Unable to persist the current session; stored credentials may be stale.')
+      }
+      storageError.value = failed
     }
   }
 
@@ -71,14 +81,17 @@ export const useAuthStore = defineStore('auth', () => {
     expiryTimer = undefined
     token.value = null
     claims.value = null
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.removeItem(TOKEN_STORAGE_KEY)
-        storageError.value = false
+    if (typeof window !== 'undefined') {
+      let failed = false
+      for (const storageName of ['localStorage', 'sessionStorage'] as const) {
+        try {
+          window[storageName].removeItem(TOKEN_STORAGE_KEY)
+        } catch {
+          failed = true
+          console.error('Unable to remove the stored session. It may remain after reload.')
+        }
       }
-    } catch {
-      storageError.value = true
-      console.error('Unable to remove the stored session. It may remain after reload.')
+      storageError.value = failed
     }
   }
 
@@ -97,7 +110,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Restores a still-valid session from the single documented localStorage key.
+   * Restores a still-valid session from tab-scoped or persistent browser storage.
    * @returns Nothing; absent, malformed or expired stored credentials leave a clean session.
    */
   function restoreSession(): void {
@@ -105,9 +118,12 @@ export const useAuthStore = defineStore('auth', () => {
     if (sessionInitialized) return
     sessionInitialized = true
     let storedToken: string | null = null
+    let remember = true
     try {
       if (typeof window !== 'undefined') {
-        storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+        storedToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
+        if (storedToken) remember = false
+        else storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY)
       }
     } catch {
       console.error('Unable to read the stored session.')
@@ -116,7 +132,7 @@ export const useAuthStore = defineStore('auth', () => {
       return
     }
 
-    if (storedToken) setToken(storedToken)
+    if (storedToken) setToken(storedToken, remember)
     else clearToken()
   }
 
