@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { nextTick, reactive, ref, watch } from 'vue'
+import type { VForm } from 'vuetify/components'
+import { z } from 'zod'
+import { useSnackbar } from '@/composables/useSnackbar'
+import { AppError } from '@/types/api'
+import { useUpdateUserMutation } from '../composables/useUserMutations'
+import type { UserResponse } from '../types'
+
+/** Controls the editor and identifies the account without mutating its parent-owned row. */
+const props = defineProps<{ modelValue: boolean; user: UserResponse | null }>()
+const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
+const schema = z.object({ username: z.string().trim().min(3).max(50), email: z.string().email() })
+type FormValues = z.infer<typeof schema>
+const values = reactive<FormValues>({ username: '', email: '' })
+const form = ref<VForm>()
+const fieldErrors = ref<Record<string, string>>({})
+const message = ref('')
+const errorKind = ref<AppError['kind'] | null>(null)
+const mutation = useUpdateUserMutation()
+const { show } = useSnackbar()
+const rules = {
+  username: [(value: string) => schema.shape.username.safeParse(value).success || 'Username must be 3 to 50 characters'],
+  email: [(value: string) => schema.shape.email.safeParse(value).success || 'Enter a valid email address'],
+}
+
+// A new draft is initialized on each opening rather than editing the query cache directly.
+watch(() => [props.modelValue, props.user] as const, ([open, user]) => {
+  if (!open || !user) return
+  values.username = user.username
+  values.email = user.email
+  fieldErrors.value = {}
+  message.value = ''
+  errorKind.value = null
+  form.value?.resetValidation()
+})
+
+/**
+ * Validates and saves the account while preserving the draft on backend errors.
+ * @returns A promise that settles after the update or error handling.
+ */
+async function submit(): Promise<void> {
+  if (!props.user || mutation.isPending.value) return
+  fieldErrors.value = {}
+  message.value = ''
+  errorKind.value = null
+  await nextTick()
+  if (!(await form.value?.validate())?.valid || !props.user) return
+  try {
+    await mutation.mutateAsync({ id: props.user.id, request: { ...values } })
+    emit('update:modelValue', false)
+  } catch (error) {
+    if (error instanceof AppError) {
+      if (error.kind === 'FORBIDDEN') {
+        show('Accès interdit', 'error')
+        return
+      }
+      if (error.kind === 'UNAUTHENTICATED') return
+      fieldErrors.value = error.fieldErrors ?? {}
+      errorKind.value = error.kind
+      message.value = ['SERVER', 'NETWORK'].includes(error.kind) ? 'Unable to save. Please try again.' : error.message
+    } else message.value = 'Unable to save. Please try again.'
+  }
+}
+</script>
+
+<template>
+  <v-dialog :model-value="modelValue" :persistent="mutation.isPending.value" max-width="500" @update:model-value="emit('update:modelValue', $event)">
+    <v-card rounded="lg">
+      <v-card-title class="pa-6 pb-2">Edit user</v-card-title>
+      <v-card-text>
+        <v-alert v-if="message" type="error" variant="tonal" class="mb-4">
+          {{ message }}
+          <v-btn v-if="errorKind === 'CONFLICT'" variant="text" @click="emit('update:modelValue', false)">Reload</v-btn>
+        </v-alert>
+        <v-form id="edit-user-form" ref="form" @submit.prevent="submit">
+          <v-text-field v-model="values.username" label="Username" variant="outlined" class="full-width" :rules="rules.username" :error-messages="fieldErrors.username" />
+          <v-text-field v-model="values.email" label="Email" type="email" variant="outlined" class="full-width" :rules="rules.email" :error-messages="fieldErrors.email" />
+        </v-form>
+      </v-card-text>
+      <v-card-actions class="px-6 pb-6">
+        <v-spacer />
+        <v-btn variant="outlined" :disabled="mutation.isPending.value" @click="emit('update:modelValue', false)">Cancel</v-btn>
+        <v-btn type="submit" form="edit-user-form" color="primary" variant="flat" :loading="mutation.isPending.value">Save</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+</template>
+
+<style scoped>
+.full-width { width: 100%; }
+</style>
