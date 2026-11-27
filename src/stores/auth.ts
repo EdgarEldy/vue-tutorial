@@ -112,6 +112,25 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
+   * Verifies a restored session without replacing a newer login on a delayed failure.
+   * @returns Whether verification succeeded or no session needed verification.
+   */
+  async function verifyRestoredSession(): Promise<boolean> {
+    restoreSession()
+    const restoredToken = token.value
+    if (!restoredToken) return true
+
+    try {
+      await api.get('/auth/me')
+      return true
+    } catch {
+      if (token.value !== restoredToken && token.value !== null) return true
+      clearToken()
+      return false
+    }
+  }
+
+  /**
    * Checks whether the current JWT grants a named role.
    * @param role - The uppercase role name to check.
    * @returns Whether the role is present in the decoded claims.
@@ -155,6 +174,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearToken,
     logout,
     restoreSession,
+    verifyRestoredSession,
     hasRole,
     hasPermission,
   }
