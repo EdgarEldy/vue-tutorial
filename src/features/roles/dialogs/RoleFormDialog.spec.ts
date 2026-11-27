@@ -59,8 +59,15 @@ describe('RoleFormDialog', () => {
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
 
-  it.fails('prefills an edit dialog mounted initially open', async () => {
+  it('prefills an edit dialog mounted initially open', async () => {
     await setup(role, true)
     expect((screen.getByLabelText('Role name') as HTMLInputElement).value).toBe('OPERATORS')
+  })
+
+  it('retains a draft when the same role is refreshed', async () => {
+    const view = await setup(role, true)
+    await fireEvent.update(screen.getByLabelText('Role name'), 'DRAFT')
+    await view.rerender({ role: { ...role, role_name: 'UPDATED' } })
+    expect((screen.getByLabelText('Role name') as HTMLInputElement).value).toBe('DRAFT')
   })
 })
