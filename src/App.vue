@@ -36,7 +36,10 @@ onMounted(async () => {
     <v-alert v-if="verificationStatus === 'unavailable'" type="error" variant="tonal" closable>
       Unable to verify your session. Please sign in again.
     </v-alert>
-    <RouterView v-if="verificationStatus !== 'idle'" />
+    <v-main v-if="verificationStatus === 'idle'" class="d-flex align-center justify-center">
+      <v-progress-circular indeterminate color="primary" aria-label="Verifying session" />
+    </v-main>
+    <RouterView v-else />
     <v-snackbar v-model="snackbarVisible" :color="snackbarColor">{{ snackbarMessage }}</v-snackbar>
   </v-app>
 </template>
