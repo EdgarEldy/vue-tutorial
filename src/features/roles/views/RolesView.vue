@@ -79,7 +79,8 @@ async function remove(): Promise<void> {
         <v-chip size="small" color="primary">{{ item.permissions.length }} permissions</v-chip>
       </template>
       <template #item.actions="{ item }">
-        <v-menu v-role="'ADMIN'">
+        <span v-role="'ADMIN'">
+        <v-menu>
           <template #activator="{ props }"><v-btn v-bind="props" icon="mdi-dots-vertical" variant="text" aria-label="Role actions" /></template>
           <v-list>
             <v-list-item title="Edit" @click="open(item, 'form')" />
@@ -87,6 +88,7 @@ async function remove(): Promise<void> {
             <v-list-item title="Delete" class="text-error" @click="open(item, 'delete')" />
           </v-list>
         </v-menu>
+        </span>
       </template>
       <template #no-data>No roles found.</template>
     </v-data-table-server>
