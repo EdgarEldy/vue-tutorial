@@ -18,6 +18,7 @@ function createToken(roles: string[], permissions: string[]): string {
   const encodedPayload = btoa(
     JSON.stringify({
       sub: 'alex',
+      jti: 'session',
       roles,
       permissions,
       exp: Math.floor(Date.now() / 1000) + 3600,
