@@ -114,12 +114,13 @@ function toggleTheme(): void {
 }
 
 /**
- * Clears local session state and returns to the login route planned for the next branch.
- * @returns A promise that settles after Vue Router completes navigation.
+ * Clears local state and navigates without waiting for server-side revocation.
+ * @returns A promise that settles after navigation and the bounded revocation request.
  */
 async function signOut(): Promise<void> {
-  await authStore.logout()
+  const revocation = authStore.logout()
   await router.push('/login')
+  await revocation
 }
 </script>
 
