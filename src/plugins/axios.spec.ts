@@ -82,4 +82,14 @@ describe('Axios authentication clients', () => {
     expect(apiAuthorization).toBeNull()
     expect(store.isAuthenticated).toBe(false)
   })
+
+  it('sends no credential when restoring from inaccessible storage fails', async () => {
+    setActivePinia(createPinia())
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+
+    await api.get('/protected')
+
+    expect(apiAuthorization).toBeNull()
+    expect(useAuthStore().isAuthenticated).toBe(false)
+  })
 })
