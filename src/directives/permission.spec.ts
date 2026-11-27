@@ -73,15 +73,23 @@ describe('v-permission directive', () => {
     expect(view.queryByTestId('permission-action')).toBeNull()
 
     store.setToken(createToken(['PRODUCT:READ']))
-    await view.rerender({ revision: 1 })
-
     const action = view.getByTestId('permission-action')
     expect(view.getByTestId('before').nextElementSibling).toBe(action)
     expect(action.nextElementSibling).toBe(view.getByTestId('after'))
 
     store.clearToken()
-    await view.rerender({ revision: 2 })
-
     expect(view.queryByTestId('permission-action')).toBeNull()
+  })
+
+  it('removes its anchor and stops reacting after unmount', () => {
+    const store = useAuthStore(pinia)
+    const view = render(PermissionHost, { props: { revision: 0 }, global: { plugins: [pinia] } })
+    const host = view.getByTestId('before').parentElement
+
+    view.unmount()
+    store.setToken(createToken(['PRODUCT:READ']))
+
+    expect(host?.querySelector('[data-testid="permission-action"]')).toBeNull()
+    expect(Array.from(host?.childNodes ?? []).some((node) => node.nodeType === Node.COMMENT_NODE)).toBe(false)
   })
 })
