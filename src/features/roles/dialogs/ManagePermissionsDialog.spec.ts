@@ -70,4 +70,16 @@ describe('ManagePermissionsDialog', () => {
     expect((screen.getByLabelText('RESOURCE_3:READ') as HTMLInputElement).checked).toBe(true)
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
+
+  // An initially open dialog must not treat assigned permissions as new additions.
+  it.fails('initializes the assignment snapshot when mounted open', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useAuthStore().setToken(token)
+    render(ManagePermissionsDialog, { props: { role, modelValue: true }, global: { plugins: [
+      pinia, [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }], createVuetify({ components }),
+    ] } })
+    await screen.findByLabelText('RESOURCE_1:READ')
+    expect((screen.getByLabelText('RESOURCE_1:READ') as HTMLInputElement).checked).toBe(true)
+  })
 })
