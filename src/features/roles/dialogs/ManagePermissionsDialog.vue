@@ -21,7 +21,7 @@ const message = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
 
 // An immediate watcher handles an initially open dialog without resetting on list refetch.
-watch(() => [props.modelValue, props.role?.id] as const, ([open]) => {
+watch([() => props.modelValue, () => props.role?.id], ([open]) => {
   if (!open) return
   initial.value = props.role?.permissions.map(permission => permission.id) ?? []
   selected.value = [...initial.value]
