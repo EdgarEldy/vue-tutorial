@@ -79,7 +79,7 @@ describe('EditProfileDialog', () => {
     await waitFor(() => expect(view.emitted('update:modelValue')).toContainEqual([false]))
   })
 
-  it.fails('prefills the draft when the dialog is initially open', async () => {
+  it('prefills the draft when the dialog is initially open', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     useAuthStore().setToken(token())
