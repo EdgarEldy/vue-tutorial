@@ -21,7 +21,6 @@ const form = ref<VForm>()
 const fieldErrors = ref<Record<string, string>>({})
 const errorMessage = ref('')
 const errorKind = ref<AppError['kind'] | null>(null)
-const forbidden = ref(false)
 const mutation = useUpdateProfileMutation()
 const rules = {
   username: [(v: string) => schema.shape.username.safeParse(v).success || 'Username must be 3 to 50 characters'],
@@ -57,8 +56,7 @@ async function submit(): Promise<void> {
     if (error instanceof AppError) {
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
-      if (error.kind === 'FORBIDDEN') forbidden.value = true
-      else if (error.kind !== 'UNAUTHENTICATED') errorMessage.value = error.message
+      if (error.kind !== 'FORBIDDEN' && error.kind !== 'UNAUTHENTICATED') errorMessage.value = error.message
     } else errorMessage.value = 'Unable to update your profile. Please try again.'
   }
 }
@@ -94,7 +92,6 @@ function reload(): void {
       </v-card-actions>
     </v-card>
   </v-dialog>
-  <v-snackbar v-model="forbidden" color="error">Access denied</v-snackbar>
 </template>
 
 <style scoped>
