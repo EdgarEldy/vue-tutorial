@@ -188,7 +188,8 @@ describe('auth store', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
 
-    store.setToken(replacement, false)
+    expect(store.setToken(replacement, false)).toBe(false)
+    expect(store.setToken(persistent, false)).toBe(false)
 
     expect(store.token).toBe(persistent)
     expect(store.storageError).toBe(true)
