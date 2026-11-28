@@ -40,7 +40,7 @@ describe('order status dialog', () => {
     let body: unknown
     server.use(http.patch('*/api/v1/orders/7/status', async ({ request }) => { body = await request.json(); return HttpResponse.json(envelope({ ...order, status: 'CONFIRMED' })) }))
     const view = mount()
-    await fireEvent.mouseDown(screen.getAllByRole('combobox')[0]!)
+    await fireEvent.mouseDown(screen.getByLabelText('Status'))
     await fireEvent.click(await screen.findByText('CONFIRMED'))
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(body).toEqual({ status: 'CONFIRMED' }))
@@ -52,6 +52,24 @@ describe('order status dialog', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText('Transition rejected')
     expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+  it('reloads the latest status after a conflict', async () => {
+    let reads = 0
+    server.use(
+      http.get('*/api/v1/orders/7', () => {
+        reads++
+        return HttpResponse.json(envelope({ ...order, status: reads > 1 ? 'CANCELLED' : 'PENDING' }))
+      }),
+      http.patch('*/api/v1/orders/7/status', () => HttpResponse.json({ detail: 'Order changed' }, { status: 409 })),
+    )
+    const view = mount()
+    await waitFor(() => expect(reads).toBe(1))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Order changed')
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect((screen.getByLabelText('Status') as HTMLInputElement).value).toBe('CANCELLED'))
+    expect(screen.queryByText('Order changed')).toBeNull()
   })
   it('does not expose Save to non-admin users', () => {
     useAuthStore().setToken(token(['CUSTOMER']))
