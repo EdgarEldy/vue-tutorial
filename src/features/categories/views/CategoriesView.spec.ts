@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { components, createVuetify } from 'vuetify/dist/vuetify.js'
@@ -95,9 +95,61 @@ describe('CategoriesView', () => {
     await fireEvent.click(view.getByRole('button', { name: 'Actions for Books' }))
     await fireEvent.click(await screen.findByText('Delete'))
     await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
-    await screen.findByText('Category has products')
-    expect(view.getByRole('link', { name: 'Books' })).toBeTruthy()
+    const dialog = await screen.findByRole('dialog', { name: 'Delete category' })
+    await within(dialog).findByText('Category has products')
+    expect(view.getByText('Category has products')).toBeTruthy()
+    expect(view.getByText('Books').closest('a')?.getAttribute('href')).toBe('/categories/12')
     expect(deletes).toBe(1)
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(view.getByText('Category has products')).toBeTruthy()
+    expect(view.getByRole('link', { name: 'Books' })).toBeTruthy()
+  })
+
+  it('reloads a conflicted deletion before allowing another confirmation', async () => {
+    let gets = 0
+    let release: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    server.use(
+      http.get('*/api/v1/categories', async () => {
+        gets++
+        if (gets > 1) {
+          await pending
+          return HttpResponse.json({ data: page([{ ...category, category_name: 'Updated books' }]) })
+        }
+        return HttpResponse.json({ data: page([category]) })
+      }),
+      http.delete('*/api/v1/categories/12', () => HttpResponse.json({ detail: 'Changed elsewhere' }, { status: 409 })),
+    )
+    const view = await setup(['ADMIN'])
+    await view.findByText('Books')
+    await fireEvent.click(view.getByRole('button', { name: 'Actions for Books' }))
+    await fireEvent.click(await screen.findByText('Delete'))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete category' })
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await within(dialog).findByText('Changed elsewhere')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(gets).toBe(2))
+    expect(within(dialog).getByRole('button', { name: 'Delete' }).classList.contains('v-btn--loading')).toBe(true)
+    release?.()
+    await within(dialog).findByText('Delete Updated books?')
+    expect(within(dialog).queryByText('Changed elsewhere')).toBeNull()
+  })
+
+  it('closes a missing edit and displays the message outside the dialog', async () => {
+    let gets = 0
+    server.use(
+      http.get('*/api/v1/categories', () => HttpResponse.json({ data: page(++gets === 1 ? [category] : []) })),
+      http.put('*/api/v1/categories/12', () => HttpResponse.json({ detail: 'Missing' }, { status: 404 })),
+    )
+    const view = await setup(['ADMIN'])
+    await view.findByText('Books')
+    await fireEvent.click(view.getByRole('button', { name: 'Actions for Books' }))
+    await fireEvent.click(await screen.findByText('Edit'))
+    await screen.findByText('Edit Category')
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await view.findByText('This category no longer exists.')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit Category' })).toBeNull())
+    await waitFor(() => expect(gets).toBeGreaterThan(1))
   })
 
   it('lets an admin open edit from the row menu', async () => {
