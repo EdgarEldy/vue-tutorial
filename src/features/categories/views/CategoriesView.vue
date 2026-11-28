@@ -25,6 +25,9 @@ const selected = ref<CategoryResponse | null>(null)
 const formOpen = ref(false)
 const deleteOpen = ref(false)
 const deleteMessage = ref('')
+const deleteErrorKind = ref<AppError['kind'] | null>(null)
+const reloadingDelete = ref(false)
+const pageMessage = ref('')
 const rowErrors = ref<Record<number, string>>({})
 let generation = 0
 const headers = computed(() => [
@@ -40,6 +43,8 @@ watch(() => auth.token, () => {
   deleteOpen.value = false
   selected.value = null
   rowErrors.value = {}
+  pageMessage.value = ''
+  reloadingDelete.value = false
 }, { flush: 'sync' })
 onBeforeUnmount(() => { generation++ })
 
@@ -54,8 +59,19 @@ function open(category: CategoryResponse | null, target: 'form' | 'delete'): voi
   generation++
   selected.value = category
   deleteMessage.value = ''
+  deleteErrorKind.value = null
+  pageMessage.value = ''
   if (target === 'form') formOpen.value = true
   else deleteOpen.value = true
+}
+
+/**
+ * Keeps a missing edit visible after closing the dialog and refreshes the list.
+ * @returns Nothing; the list is refreshed asynchronously.
+ */
+function onCategoryNotFound(): void {
+  pageMessage.value = 'This category no longer exists.'
+  void refetch()
 }
 
 /**
@@ -64,12 +80,13 @@ function open(category: CategoryResponse | null, target: 'form' | 'delete'): voi
  */
 async function remove(): Promise<void> {
   const category = selected.value
-  if (!category || !auth.isAuthenticated || !isAdmin.value || deletion.isPending.value) return
+  if (!category || !auth.isAuthenticated || !isAdmin.value || deletion.isPending.value || reloadingDelete.value) return
   const opening = generation
   const token = auth.token
   const oldPage = page.value
   const lastRow = data.value?.content.length === 1
   deleteMessage.value = ''
+  deleteErrorKind.value = null
   try {
     await deletion.mutateAsync(category.id)
     if (opening !== generation || auth.token !== token) return
@@ -80,17 +97,53 @@ async function remove(): Promise<void> {
     if (error instanceof AppError && (error.kind === 'FORBIDDEN' || error.kind === 'UNAUTHENTICATED')) return
     if (error instanceof AppError && error.kind === 'BUSINESS_RULE') {
       rowErrors.value = { ...rowErrors.value, [category.id]: error.message }
-      deleteOpen.value = false
+      deleteMessage.value = error.message
+      deleteErrorKind.value = error.kind
       return
     }
+    deleteErrorKind.value = error instanceof AppError ? error.kind : 'SERVER'
     deleteMessage.value = error instanceof AppError && !['SERVER', 'NETWORK'].includes(error.kind)
       ? error.message : 'Unable to delete the category. Please try again.'
+  }
+}
+
+/**
+ * Refreshes the current page before retrying a conflicting deletion.
+ * @returns A promise that settles when the current page has been reloaded.
+ */
+async function reloadDeletion(): Promise<void> {
+  const category = selected.value
+  if (!category || !deleteOpen.value || !auth.isAuthenticated || !isAdmin.value ||
+      deletion.isPending.value || reloadingDelete.value) return
+  const opening = generation
+  const token = auth.token
+  reloadingDelete.value = true
+  try {
+    const result = await refetch()
+    if (opening !== generation || auth.token !== token || !deleteOpen.value) return
+    if (!result.isSuccess || !result.data) {
+      deleteMessage.value = 'Unable to reload categories. Please try again.'
+      deleteErrorKind.value = 'CONFLICT'
+      return
+    }
+    const refreshed = result.data.content.find((item) => item.id === category.id)
+    if (!refreshed) {
+      deleteOpen.value = false
+      pageMessage.value = 'This category is no longer on the current page.'
+      return
+    }
+    selected.value = refreshed
+    deleteMessage.value = ''
+    deleteErrorKind.value = null
+  } finally {
+    if (opening === generation) reloadingDelete.value = false
   }
 }
 </script>
 
 <template>
   <div class="pa-6">
+    <v-alert v-if="pageMessage" type="warning" variant="tonal" class="mb-4" closable @click:close="pageMessage = ''">{{ pageMessage }}</v-alert>
     <div class="d-flex align-center justify-space-between mb-4">
       <span class="text-body-2 text-medium-emphasis">{{ data?.totalElements ?? 0 }} categories total</span>
       <v-btn v-role="'ADMIN'" color="primary" prepend-icon="mdi-plus" :disabled="isFetching" @click="open(null, 'form')">New Category</v-btn>
@@ -127,10 +180,13 @@ async function remove(): Promise<void> {
         </span>
       </template>
     </v-data-table-server>
-    <CategoryFormDialog v-model="formOpen" :category="selected" />
-    <ConfirmDialog v-model="deleteOpen" title="Delete category" message="Delete this category?" confirm-text="Delete" confirm-color="error" :loading="deletion.isPending.value" @confirm="remove">
+    <CategoryFormDialog v-model="formOpen" :category="selected" @not-found="onCategoryNotFound" />
+    <ConfirmDialog v-model="deleteOpen" title="Delete category" message="Delete this category?" confirm-text="Delete" confirm-color="error" :loading="deletion.isPending.value || reloadingDelete" @confirm="remove">
       <p>Delete {{ selected?.category_name }}?</p>
-      <v-alert v-if="deleteMessage" type="error" variant="tonal" class="mt-4">{{ deleteMessage }}</v-alert>
+      <v-alert v-if="deleteMessage" type="error" variant="tonal" class="mt-4">
+        {{ deleteMessage }}
+        <v-btn v-if="deleteErrorKind === 'CONFLICT'" variant="text" :loading="reloadingDelete" @click="reloadDeletion">Reload</v-btn>
+      </v-alert>
     </ConfirmDialog>
   </div>
 </template>
