@@ -133,6 +133,28 @@ describe('product form dialog', () => {
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
 
+  it('prevents a second submit and disables closing while saving', async () => {
+    let resolve!: (value: typeof product) => void
+    update.mockReturnValue(new Promise((done) => { resolve = done }))
+    show()
+    await fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(update).toHaveBeenCalledOnce())
+    expect((screen.getByRole('button', { name: 'Close' }) as HTMLButtonElement).disabled).toBe(true)
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(update).toHaveBeenCalledOnce()
+    resolve(product)
+  })
+
+  it('reports a missing resource when reloading a conflict', async () => {
+    update.mockRejectedValue(new AppError('CONFLICT', 409, 'Changed elsewhere'))
+    reload.mockResolvedValue({ isSuccess: false, error: new AppError('NOT_FOUND', 404, 'Missing') })
+    const view = show()
+    await fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
+    await fireEvent.click(await screen.findByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(view.emitted('not-found')).toHaveLength(1))
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
   it('discards the previous draft after a session change', async () => {
     show()
     await fireEvent.update(await screen.findByLabelText('Name'), 'Private draft')
