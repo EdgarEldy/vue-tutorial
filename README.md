@@ -614,15 +614,15 @@ Depends on `feature/categories`.
 
 ### Tasks
 
-- [ ] `src/features/products/types.ts`
-- [ ] `src/features/products/service.ts` -- `getAll` (with filters), `getById`, `create`, `update`, `delete`
-- [ ] `src/features/products/composables/useProducts.ts`
-- [ ] `src/features/products/composables/useProductMutations.ts`
-- [ ] `src/features/products/views/ProductsView.vue` -- filter bar (`v-select` for category, `v-text-field` debounced for name, min/max price); any change resets page to 0; empty filters not sent
-- [ ] `src/features/products/views/ProductDetailView.vue`
-- [ ] `src/features/products/dialogs/ProductFormDialog.vue` -- category `v-select` loaded from service; `409` keeps dialog open, offer reload
-- [ ] `src/features/products/products.routes.ts`
-- [ ] Tests: filter parameters, empty filters omitted, 409 handling
+- [x] `src/features/products/types.ts`
+- [x] `src/features/products/service.ts` -- `getAll` (with filters), `getById`, `create`, `update`, `delete`
+- [x] `src/features/products/composables/useProducts.ts`
+- [x] `src/features/products/composables/useProductMutations.ts`
+- [x] `src/features/products/views/ProductsView.vue` -- filter bar (`v-select` for category, `v-text-field` debounced for name, min/max price); any change resets page to 0; empty filters not sent
+- [x] `src/features/products/views/ProductDetailView.vue`
+- [x] `src/features/products/dialogs/ProductFormDialog.vue` -- category `v-select` loaded from service; `409` keeps dialog open, offer reload
+- [x] `src/features/products/products.routes.ts`
+- [x] Tests: filter parameters, empty filters omitted, 409 handling
 
 ## feature/customers
 
