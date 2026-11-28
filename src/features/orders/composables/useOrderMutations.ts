@@ -61,7 +61,7 @@ function useRefresh(): (session: string | null, cart: boolean) => Promise<void> 
 export function useCheckout(): SessionMutation<OrderResponse, string> {
   const auth = useAuthStore()
   const refresh = useRefresh()
-  return useMutation({
+  return useMutation<OrderResponse, Error, string, string | null>({
     mutationKey: ['orders'],
     mutationFn: (sessionId: string) => {
       requireSession(sessionId)
@@ -79,7 +79,7 @@ export function useCheckout(): SessionMutation<OrderResponse, string> {
 export function useUpdateOrder(): SessionMutation<OrderResponse, OrderUpdateVariables> {
   const auth = useAuthStore()
   const refresh = useRefresh()
-  return useMutation({
+  return useMutation<OrderResponse, Error, OrderUpdateVariables, string | null>({
     mutationKey: ['orders'],
     mutationFn: ({ id, request, sessionId }: OrderUpdateVariables) => {
       requireSession(sessionId)
@@ -97,7 +97,7 @@ export function useUpdateOrder(): SessionMutation<OrderResponse, OrderUpdateVari
 export function useUpdateOrderStatus(): SessionMutation<OrderResponse, OrderStatusVariables> {
   const auth = useAuthStore()
   const refresh = useRefresh()
-  return useMutation({
+  return useMutation<OrderResponse, Error, OrderStatusVariables, string | null>({
     mutationKey: ['orders'],
     mutationFn: ({ id, request, sessionId }: OrderStatusVariables) => {
       requireSession(sessionId)
@@ -115,7 +115,7 @@ export function useUpdateOrderStatus(): SessionMutation<OrderResponse, OrderStat
 export function useDeleteOrder(): SessionMutation<void, { id: number; sessionId: string }> {
   const auth = useAuthStore()
   const refresh = useRefresh()
-  return useMutation({
+  return useMutation<void, Error, { id: number; sessionId: string }, string | null>({
     mutationKey: ['orders'],
     mutationFn: ({ id, sessionId }: { id: number; sessionId: string }) => {
       requireSession(sessionId)
