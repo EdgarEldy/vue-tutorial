@@ -590,15 +590,15 @@ Depends on `feature/core-architecture`.
 
 ### Tasks
 
-- [ ] `src/features/categories/types.ts`
-- [ ] `src/features/categories/service.ts` -- `getAll`, `getById`, `create`, `update`, `delete`
-- [ ] `src/features/categories/composables/useCategories.ts`
-- [ ] `src/features/categories/composables/useCategoryMutations.ts`
-- [ ] `src/features/categories/views/CategoriesView.vue` -- paginated table; loading/error/empty states
-- [ ] `src/features/categories/views/CategoryDetailView.vue` -- detail card + products table
-- [ ] `src/features/categories/dialogs/CategoryFormDialog.vue`
-- [ ] `src/features/categories/categories.routes.ts`
-- [ ] Tests: list states, dialog validation and error display, delete 422 path
+- [x] `src/features/categories/types.ts`
+- [x] `src/features/categories/service.ts` -- `getAll`, `getById`, `create`, `update`, `delete`
+- [x] `src/features/categories/composables/useCategories.ts`
+- [x] `src/features/categories/composables/useCategoryMutations.ts`
+- [x] `src/features/categories/views/CategoriesView.vue` -- paginated table; loading/error/empty states
+- [x] `src/features/categories/views/CategoryDetailView.vue` -- detail card + products table
+- [x] `src/features/categories/dialogs/CategoryFormDialog.vue`
+- [x] `src/features/categories/categories.routes.ts`
+- [x] Tests: list states, dialog validation and error display, delete 422 path
 
 ## feature/products
 
