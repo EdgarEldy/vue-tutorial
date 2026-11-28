@@ -62,6 +62,23 @@ describe('authenticated customer service', () => {
     ])
   })
 
+  it('omits empty order sort and trims a nonempty sort', async () => {
+    const calls: Record<string, string>[] = []
+    server.use(http.get('*/api/v1/customers/:id/orders', ({ request: req }) => {
+      expect(req.headers.get('authorization')).toBe(`Bearer ${token}`)
+      calls.push(Object.fromEntries(new URL(req.url).searchParams))
+      return HttpResponse.json(envelope(orders))
+    }))
+    await customers.getOrders(7, { page: 0, size: 5, sort: '' })
+    await customers.getOrders(7, { page: 0, size: 5, sort: '   ' })
+    await customers.getOrders(7, { page: 0, size: 5, sort: ' id,desc ' })
+    expect(calls).toEqual([
+      { page: '0', size: '5' },
+      { page: '0', size: '5' },
+      { page: '0', size: '5', sort: 'id,desc' },
+    ])
+  })
+
   it('creates and updates with bearer token, exact body and unwrapped data', async () => {
     const calls: string[] = []
     server.use(
