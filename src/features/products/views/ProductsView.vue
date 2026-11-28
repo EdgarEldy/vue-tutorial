@@ -135,8 +135,8 @@ function onNotFound(): void {
   <div class="pa-6">
     <v-alert v-if="pageMessage" type="warning" variant="tonal" class="mb-4" closable @click:close="pageMessage = ''">{{ pageMessage }}</v-alert>
     <div class="d-flex align-center justify-space-between mb-4">
-      <span class="text-body-2 text-medium-emphasis">{{ data?.totalElements ?? 0 }} products total</span>
-      <v-btn v-role="'ADMIN'" color="primary" prepend-icon="mdi-plus" :disabled="isFetching" @click="open(null, 'form')">New Product</v-btn>
+      <span class="text-body-2 text-medium-emphasis">{{ invalidFilters ? 'Invalid filters' : `${data?.totalElements ?? 0} products total` }}</span>
+      <v-btn v-role="'ADMIN'" color="primary" prepend-icon="mdi-plus" :disabled="isFetching || invalidFilters" @click="open(null, 'form')">New Product</v-btn>
     </div>
     <v-card rounded="lg" class="mb-4 pa-4">
       <v-row>
@@ -145,8 +145,8 @@ function onNotFound(): void {
           <v-select v-model="category" label="Category" variant="outlined" density="compact" clearable hide-details :items="categories.data.value?.content ?? []" item-title="category_name" item-value="id" :loading="categories.isFetching.value" />
           <v-alert v-if="categories.isError.value" type="error" density="compact">Unable to load categories. <v-btn variant="text" @click="categories.refetch()">Retry</v-btn></v-alert>
         </v-col>
-        <v-col cols="6" md="3"><v-text-field v-model="minPrice" type="number" min="0" label="Min price" variant="outlined" density="compact" :error-messages="invalidPrice(minPrice) ? 'Price must be greater than zero' : []" /></v-col>
-        <v-col cols="6" md="3"><v-text-field v-model="maxPrice" type="number" min="0" label="Max price" variant="outlined" density="compact" :error-messages="invalidPrice(maxPrice) ? 'Price must be greater than zero' : []" /></v-col>
+        <v-col cols="6" md="3"><v-text-field v-model="minPrice" type="number" min="0" label="Min price" variant="outlined" density="compact" :aria-invalid="invalidPrice(minPrice)" :error-messages="invalidPrice(minPrice) ? 'Price must be greater than zero' : []" /></v-col>
+        <v-col cols="6" md="3"><v-text-field v-model="maxPrice" type="number" min="0" label="Max price" variant="outlined" density="compact" :aria-invalid="invalidPrice(maxPrice)" :error-messages="invalidPrice(maxPrice) ? 'Price must be greater than zero' : []" /></v-col>
       </v-row>
     </v-card>
     <v-alert v-if="invalidFilters" type="warning" variant="tonal">Enter prices greater than zero to apply the filters.</v-alert>
