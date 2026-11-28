@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { authenticated, permission, role } from '@/router/guards'
 import { authRoutes, profileRoute } from '@/features/auth/auth.routes'
 import { rbacRoutes } from '@/features/rbac/rbac.routes'
+import { categoryRoutes } from '@/features/categories/categories.routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -19,12 +20,7 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
     children: [
       profileRoute,
-      {
-        path: 'categories',
-        name: 'categories',
-        component: () => import('@/components/layout/NotFound.vue'),
-        meta: { requiresAuth: false },
-      },
+      ...categoryRoutes,
       {
         path: 'products',
         name: 'products',
