@@ -676,7 +676,7 @@ Depends on `feature/products` and `feature/customers`.
 - [x] `src/features/orders/dialogs/OrderFormDialog.vue` -- create: `v-select` product + quantity, POST to cart, preview cart total, POST checkout, display server `total_amount`; edit: direct PUT
 - [x] `src/features/orders/dialogs/OrderStatusDialog.vue` -- `v-select` (PENDING / CONFIRMED / CANCELLED); `PATCH /orders/{id}/status`; ADMIN only
 - [x] `src/features/orders/orders.routes.ts`
-- [ ] Tests: `service.ts` checkout sends no body, `addToCart`, form validation, status update, `total_amount` from server
+- [x] Tests: `service.ts` checkout sends no body, `addToCart`, form validation, status update, `total_amount` from server
 
 ## Order of work
 
