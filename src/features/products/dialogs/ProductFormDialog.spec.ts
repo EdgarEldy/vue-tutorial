@@ -150,7 +150,7 @@ describe('product form dialog', () => {
   })
 
   it('prevents a second submit and disables closing while saving', async () => {
-    let resolve = (_value: typeof product): void => { throw new Error('Promise was not initialized') }
+    let resolve: (value: typeof product) => void = () => { throw new Error('Promise was not initialized') }
     update.mockReturnValue(new Promise((done) => { resolve = done }))
     show()
     await fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
@@ -181,7 +181,7 @@ describe('product form dialog', () => {
   })
 
   it('does not close a newer draft when an earlier submission resolves', async () => {
-    let resolve = (_value: typeof product): void => { throw new Error('Promise was not initialized') }
+    let resolve: (value: typeof product) => void = () => { throw new Error('Promise was not initialized') }
     update.mockReturnValue(new Promise((done) => { resolve = done }))
     const view = show()
     await fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
