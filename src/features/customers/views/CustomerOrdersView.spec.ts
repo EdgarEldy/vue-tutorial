@@ -66,6 +66,31 @@ describe('customer orders', () => {
     expect(screen.getByText('Customer not found')).toBeTruthy()
   })
 
+  it.each(['customer', 'orders'])('prioritizes %s failure over the other pending request', async (source) => {
+    const failed = source === 'customer' ? detail : orders
+    const pending = source === 'customer' ? orders : detail
+    failed.error.value = new AppError('SERVER', 500, 'Unavailable')
+    failed.isError.value = true
+    pending.isPending.value = true
+    await show()
+    expect(screen.getByText('Unable to load customer orders.')).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+    expect(detail.refetch).toHaveBeenCalledOnce()
+    expect(orders.refetch).toHaveBeenCalledOnce()
+  })
+
+  it.each(['customer', 'orders'])('prioritizes %s 404 over the other pending request', async (source) => {
+    const failed = source === 'customer' ? detail : orders
+    const pending = source === 'customer' ? orders : detail
+    failed.error.value = new AppError('NOT_FOUND', 404, 'Missing')
+    failed.isError.value = true
+    pending.isPending.value = true
+    await show()
+    expect(screen.getByText('Customer not found')).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('rejects invalid customer ids before rendering history', async () => {
     await show('/customers/abc/orders')
     expect(screen.getByText('Customer not found')).toBeTruthy()
