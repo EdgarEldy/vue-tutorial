@@ -22,7 +22,7 @@ async function setup(path = '/categories/12') {
 }
 
 describe('CategoryDetailView', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => {
     localStorage.clear()
