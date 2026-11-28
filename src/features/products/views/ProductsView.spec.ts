@@ -12,7 +12,7 @@ import ProductsView from './ProductsView.vue'
 
 const mocks = vi.hoisted(() => ({ products: vi.fn(), categories: vi.fn(), deletion: vi.fn() }))
 vi.mock('../composables/useProducts', () => ({ useProducts: mocks.products }))
-vi.mock('@/features/categories/composables/useCategories', () => ({ useCategories: mocks.categories }))
+vi.mock('@/features/categories/composables/useAllCategories', () => ({ useAllCategories: mocks.categories }))
 vi.mock('../composables/useProductMutations', () => ({ useDeleteProduct: mocks.deletion }))
 const product = { id: 7, product_name: 'Coffee', unit_price: 12.5, description: 'Beans', active: true, category_id: 3, category_name: 'Food', images: [] }
 const token = (roles: string[]) => `x.${btoa(JSON.stringify({ sub: 'user', jti: '1', roles, permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
@@ -113,7 +113,7 @@ describe('products list', () => {
     expect(params.value).toMatchObject({ minPrice: 2, maxPrice: 30, categoryId: null })
   })
 
-  it.fails('resets the page again when the debounced name is applied after navigation', async () => {
+  it('resets the page again when the debounced name is applied after navigation', async () => {
     await show()
     const params = mocks.products.mock.calls[0]?.[0]
     vi.useFakeTimers()
@@ -124,7 +124,7 @@ describe('products list', () => {
     expect(params.value).toMatchObject({ page: 0, productName: 'tea' })
   })
 
-  it.fails.each(['Min price', 'Max price'])('reports %s zero as invalid instead of showing an unfiltered result', async (label) => {
+  it.each(['Min price', 'Max price'])('reports %s zero as invalid instead of showing an unfiltered result', async (label) => {
     await show()
     const input = screen.getByLabelText(label)
     await fireEvent.update(input, '0')
