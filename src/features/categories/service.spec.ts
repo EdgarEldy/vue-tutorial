@@ -12,7 +12,7 @@ const envelope = (data: unknown) => HttpResponse.json({ success: true, message: 
 const token = `header.${btoa(JSON.stringify({ sub: 'alex', jti: 'categories-service', roles: ['ADMIN'], permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`
 
 describe('categories service', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => {
     localStorage.clear()
