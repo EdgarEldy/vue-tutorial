@@ -92,6 +92,7 @@ async function submit(): Promise<void> {
   if (pending.value || !props.modelValue || !auth.isAuthenticated || !isAdmin.value || saved.value) return
   const opening = generation
   const token = auth.token
+  if (!token) return
   busy.value = true
   message.value = ''
   fieldErrors.value = {}
@@ -106,10 +107,10 @@ async function submit(): Promise<void> {
     if (props.order) {
       const request = schema.safeParse({ customer_id: values.customer_id, product_id: product.data, quantity: quantity.data })
       if (!request.success) return
-      const resultOrder = await update.mutateAsync({ id: props.order.id, request: request.data })
+      const resultOrder = await update.mutateAsync({ id: props.order.id, request: request.data, token })
       if (opening === generation && token === auth.token) saved.value = resultOrder
     } else {
-      await cartOps.add.mutateAsync({ product_id: product.data, quantity: quantity.data })
+      await cartOps.add.mutateAsync({ request: { product_id: product.data, quantity: quantity.data }, token })
     }
   } catch (error) {
     if (opening === generation && token === auth.token) showError(error)
@@ -127,11 +128,12 @@ async function placeOrder(): Promise<void> {
       saved.value || cart.isFetching.value || cart.isError.value || !cart.data.value?.items.length) return
   const opening = generation
   const token = auth.token
+  if (!token) return
   busy.value = true
   message.value = ''
   errorKind.value = null
   try {
-    const result = await checkout.mutateAsync()
+    const result = await checkout.mutateAsync(token)
     if (opening === generation && token === auth.token) saved.value = result
   } catch (error) {
     if (opening === generation && token === auth.token) showError(error)
@@ -149,11 +151,12 @@ async function removeCartItem(id: number | null): Promise<void> {
   if (pending.value || !props.modelValue || props.order || !auth.isAuthenticated || !isAdmin.value || saved.value) return
   const opening = generation
   const token = auth.token
+  if (!token) return
   busy.value = true
   message.value = ''
   try {
-    if (id === null) await cartOps.clear.mutateAsync()
-    else await cartOps.remove.mutateAsync(id)
+    if (id === null) await cartOps.clear.mutateAsync(token)
+    else await cartOps.remove.mutateAsync({ id, token })
   } catch (error) {
     if (opening === generation && token === auth.token) showError(error)
   } finally {
