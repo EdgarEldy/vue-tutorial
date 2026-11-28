@@ -72,7 +72,7 @@ describe('order form API flow', () => {
     mount()
     await screen.findByText('Your cart is empty.')
     await waitFor(() => expect((screen.getByLabelText('Product') as HTMLInputElement).disabled).toBe(false))
-    await fireEvent.mouseDown(screen.getAllByRole('combobox')[0]!)
+    await fireEvent.mouseDown(screen.getByLabelText('Product'))
     await fireEvent.click(await screen.findByText('Book'))
     await fireEvent.update(screen.getByLabelText('Quantity'), '2')
     await fireEvent.click(screen.getByRole('button', { name: 'Add to cart' }))
@@ -201,6 +201,26 @@ describe('order form API flow', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await screen.findByText(text)
     expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('reloads the order draft after an edit conflict', async () => {
+    let reads = 0
+    server.use(
+      http.get('*/api/v1/orders/7', () => {
+        reads++
+        return HttpResponse.json(envelope({ ...order, quantity: reads > 1 ? 5 : 2 }))
+      }),
+      http.put('*/api/v1/orders/7', () => HttpResponse.json({ detail: 'Order changed' }, { status: 409 })),
+    )
+    const view = mount(order)
+    await waitFor(() => expect(reads).toBe(1))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled).toBe(false))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText('Order changed')
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect((screen.getByLabelText('Quantity') as HTMLInputElement).value).toBe('5'))
+    expect(screen.queryByText('Order changed')).toBeNull()
   })
 
   it('shows pending state and ignores a late result after the session changes', async () => {
