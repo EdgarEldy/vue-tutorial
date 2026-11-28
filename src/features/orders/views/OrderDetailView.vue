@@ -39,11 +39,12 @@ watch([() => auth.token, id], () => { statusOpen.value = false }, { flush: 'sync
       <v-row class="mb-1">
         <v-col cols="12" md="6">
           <v-card rounded="lg" height="100%">
-            <v-card-title class="d-flex align-center justify-space-between">Customer <v-btn variant="outlined" size="small" :to="{ name: 'customer-orders', params: { id: data.customer.id } }">View orders</v-btn></v-card-title>
-            <v-card-text>
+            <v-card-title class="d-flex align-center justify-space-between">Customer <v-btn v-if="data.customer" variant="outlined" size="small" :to="{ name: 'customer-orders', params: { id: data.customer.id } }">View orders</v-btn></v-card-title>
+            <v-card-text v-if="data.customer">
               <div class="font-weight-bold">{{ data.customer.first_name }} {{ data.customer.last_name }}</div>
               <div>{{ data.customer.email }}</div><div>{{ data.customer.telephone }}</div><div>{{ data.customer.address }}</div>
             </v-card-text>
+            <v-card-text v-else>Customer unavailable</v-card-text>
           </v-card>
         </v-col>
         <v-col cols="12" md="6">
