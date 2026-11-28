@@ -52,7 +52,7 @@ async function show(target: 'list' | 'dialog') {
 }
 
 describe.each(['list', 'dialog'] as const)('product %s category selection', (target) => {
-  it.fails('loads categories beyond the first 1000 into the selector', async () => {
+  it('loads categories beyond the first 1000 into the selector', async () => {
     const pages: number[] = []
     server.use(
       http.get('*/api/v1/categories', ({ request }) => {
@@ -74,7 +74,7 @@ describe.each(['list', 'dialog'] as const)('product %s category selection', (tar
     await waitFor(() => expect(select.props('items')).toEqual(expect.arrayContaining([categories[1000]])))
   })
 
-  it.fails('reports an error if a subsequent category page fails', async () => {
+  it('reports an error if a subsequent category page fails', async () => {
     const pages: number[] = []
     server.use(
       http.get('*/api/v1/categories', ({ request }) => {
