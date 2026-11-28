@@ -1,14 +1,15 @@
 import { computed, type Ref } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
+import { useQuery, type UseQueryReturnType } from '@tanstack/vue-query'
 import * as categoriesService from '../service'
-import type { CategoryParams } from '../types'
+import type { PageResponse } from '@/types/api'
+import type { CategoryParams, CategoryResponse } from '../types'
 
 /**
  * Loads a public, paginated category list under a parameter-specific cache key.
  * @param params - Reactive zero-based pagination parameters.
  * @returns Reactive query data, status and retry action.
  */
-export function useCategories(params: Ref<CategoryParams>) {
+export function useCategories(params: Ref<CategoryParams>): UseQueryReturnType<PageResponse<CategoryResponse>, Error> {
   // The key snapshot also supplies the request, avoiding races when the page changes.
   const queryKey = computed(() => ['categories', 'list', { ...params.value }] as const)
   return useQuery({
@@ -23,7 +24,7 @@ export function useCategories(params: Ref<CategoryParams>) {
  * @param id - Reactive category identifier, or null for an invalid route.
  * @returns Reactive query data, status and retry action.
  */
-export function useCategory(id: Ref<number | null>) {
+export function useCategory(id: Ref<number | null>): UseQueryReturnType<CategoryResponse, Error> {
   // A disabled query never sends an invalid route parameter to the API.
   const queryKey = computed(() => ['categories', 'detail', id.value] as const)
   return useQuery({
