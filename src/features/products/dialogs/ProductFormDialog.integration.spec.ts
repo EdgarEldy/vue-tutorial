@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear(); server.resetHandlers(); vi.unstubAllGlobals() })
 
 describe('product form with real query cache', () => {
-  it.fails('starts a new GET after a conflict even when the initial GET has not completed', async () => {
+  it('starts a new GET after a conflict even when the initial GET has not completed', async () => {
     let release = (): void => { throw new Error('Initial request was not initialized') }
     const firstRequest = new Promise<void>((resolve) => { release = resolve })
     let reads = 0
