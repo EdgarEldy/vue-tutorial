@@ -45,7 +45,7 @@ const visibleOrders = computed(() => {
   const term = search.value.trim().toLowerCase()
   return (data.value?.content ?? []).filter((order) =>
     (!status.value || order.status === status.value) &&
-    (!term || `${order.order_number} ${order.customer.first_name} ${order.customer.last_name}`.toLowerCase().includes(term)))
+    (!term || `${order.order_number} ${order.customer?.first_name ?? ''} ${order.customer?.last_name ?? ''}`.toLowerCase().includes(term)))
 })
 
 watch(() => auth.token, () => {
@@ -148,7 +148,7 @@ async function reload(): Promise<void> {
       <!-- Server pagination stays authoritative; the local filters apply only to loaded rows. -->
       <v-data-table-server v-else v-model:page="page" v-model:items-per-page="size" :headers="headers" :items="isPlaceholderData ? [] : visibleOrders" :items-length="data?.totalElements ?? 0" :loading="isFetching" :items-per-page-options="[10, 25, 50, 100]">
         <template #[`item.order_number`]="{ item }"><RouterLink :to="{ name: 'order-detail', params: { id: item.id } }" class="font-weight-bold text-primary">{{ item.order_number }}</RouterLink></template>
-        <template #[`item.customer`]="{ item }">{{ item.customer.first_name }} {{ item.customer.last_name }}</template>
+        <template #[`item.customer`]="{ item }">{{ item.customer ? `${item.customer.first_name} ${item.customer.last_name}` : 'Customer unavailable' }}</template>
         <template #[`item.items`]="{ item }">{{ item.items.length }}</template>
         <template #[`item.total_amount`]="{ item }">{{ money.format(item.total_amount) }}</template>
         <template #[`item.status`]="{ item }"><v-chip size="small" :color="item.status === 'CONFIRMED' ? 'success' : item.status === 'CANCELLED' ? 'error' : 'warning'" variant="tonal">{{ item.status }}</v-chip></template>
