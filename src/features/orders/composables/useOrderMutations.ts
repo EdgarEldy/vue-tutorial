@@ -1,8 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient, type UseMutationReturnType } from '@tanstack/vue-query'
 import { useAuthStore } from '@/stores/auth'
 import * as service from '../service'
 import * as cartService from '../cart.service'
-import type { CartItemRequest, CartItemUpdateRequest, OrderRequest, OrderStatusUpdateRequest } from '../types'
+import type { CartItemRequest, CartItemUpdateRequest, CartResponse, OrderRequest, OrderResponse, OrderStatusUpdateRequest } from '../types'
+
+type SessionMutation<Result, Variables> = UseMutationReturnType<Result, Error, Variables, string | null>
 
 /** Identifies the order and replacement fields. */
 export interface OrderUpdateVariables {
@@ -39,7 +41,7 @@ function requireSession(expected: string): void {
  * Invalidates only data belonging to the session that started an operation.
  * @returns A callback that refreshes affected order, cart and customer data.
  */
-function useRefresh() {
+function useRefresh(): (session: string | null, cart: boolean) => Promise<void> {
   const auth = useAuthStore()
   const client = useQueryClient()
   return async (session: string | null, cart: boolean): Promise<void> => {
@@ -56,7 +58,7 @@ function useRefresh() {
  * Checks out the current cart and refreshes related server data.
  * @returns The checkout mutation and its pending state.
  */
-export function useCheckout() {
+export function useCheckout(): SessionMutation<OrderResponse, string> {
   const auth = useAuthStore()
   const refresh = useRefresh()
   return useMutation({
@@ -74,7 +76,7 @@ export function useCheckout() {
  * Replaces an order without going through the cart.
  * @returns A mutation accepting the order identifier and replacement fields.
  */
-export function useUpdateOrder() {
+export function useUpdateOrder(): SessionMutation<OrderResponse, OrderUpdateVariables> {
   const auth = useAuthStore()
   const refresh = useRefresh()
   return useMutation({
@@ -92,7 +94,7 @@ export function useUpdateOrder() {
  * Changes an order's status and invalidates affected order views.
  * @returns A mutation accepting an identifier and status request.
  */
-export function useUpdateOrderStatus() {
+export function useUpdateOrderStatus(): SessionMutation<OrderResponse, OrderStatusVariables> {
   const auth = useAuthStore()
   const refresh = useRefresh()
   return useMutation({
@@ -110,7 +112,7 @@ export function useUpdateOrderStatus() {
  * Deletes an order and refreshes both order and customer histories.
  * @returns A mutation accepting an order identifier.
  */
-export function useDeleteOrder() {
+export function useDeleteOrder(): SessionMutation<void, { id: number; sessionId: string }> {
   const auth = useAuthStore()
   const refresh = useRefresh()
   return useMutation({
@@ -128,7 +130,12 @@ export function useDeleteOrder() {
  * Provides cart mutations without overwriting a replacement session's cache.
  * @returns Add, update, remove and clear mutations.
  */
-export function useCartMutations() {
+export function useCartMutations(): {
+  add: SessionMutation<CartResponse, { request: CartItemRequest; sessionId: string }>
+  update: SessionMutation<CartResponse, CartUpdateVariables>
+  remove: SessionMutation<CartResponse, { id: number; sessionId: string }>
+  clear: SessionMutation<CartResponse, string>
+} {
   const auth = useAuthStore()
   const client = useQueryClient()
   /** Refreshes the cart only if the originating session is still active.
