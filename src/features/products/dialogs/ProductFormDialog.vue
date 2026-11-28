@@ -2,11 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
+import { useQueryClient } from '@tanstack/vue-query'
 import { roleDirective as vRole } from '@/directives/role'
 import { useHasRole } from '@/composables/useHasRole'
 import { useAuthStore } from '@/stores/auth'
 import { AppError } from '@/types/api'
-import { useCategories } from '@/features/categories/composables/useCategories'
+import { useAllCategories } from '@/features/categories/composables/useAllCategories'
 import { useProduct } from '../composables/useProducts'
 import { useCreateProduct, useUpdateProduct } from '../composables/useProductMutations'
 import type { ProductResponse } from '../types'
@@ -26,8 +27,8 @@ const values = reactive<{ product_name: FormValues['product_name']; category_id:
 const form = ref<VForm>()
 const auth = useAuthStore()
 const isAdmin = useHasRole('ADMIN')
-const categoryParams = ref({ page: 0, size: 1000 })
-const categories = useCategories(categoryParams)
+const categories = useAllCategories()
+const queryClient = useQueryClient()
 const create = useCreateProduct()
 const update = useUpdateProduct()
 const productId = computed(() => props.modelValue ? props.product?.id ?? null : null)
@@ -124,6 +125,9 @@ async function reload(): Promise<void> {
   const id = productId.value
   reloading.value = true
   try {
+    // Cancel an older in-flight detail request before asking for post-conflict data.
+    await queryClient.cancelQueries({ queryKey: ['products', 'detail', id], exact: true })
+    if (opening !== generation || id !== productId.value) return
     const result = await refetch()
     if (opening !== generation || id !== productId.value) return
     if (result.isSuccess && result.data) {
