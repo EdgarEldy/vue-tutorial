@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
 import { roleDirective as vRole } from '@/directives/role'
 import { useHasRole } from '@/composables/useHasRole'
 import { useAuthStore } from '@/stores/auth'
-import { AppError, type PageResponse } from '@/types/api'
-import * as customersService from '@/features/customers/service'
-import * as productsService from '@/features/products/service'
+import { AppError } from '@/types/api'
 import { useCart } from '../composables/useCart'
 import { useOrder } from '../composables/useOrders'
+import { useOrderFormOptions } from '../composables/useOrderFormOptions'
 import { useCartMutations, useCheckout, useUpdateOrder } from '../composables/useOrderMutations'
 import type { OrderResponse } from '../types'
 
@@ -23,45 +21,7 @@ const schema = z.object({ customer_id: z.number().int().positive(), product_id: 
 type FormValues = z.infer<typeof schema>
 const values = reactive<{ customer_id: FormValues['customer_id'] | null; product_id: FormValues['product_id'] | null; quantity: string }>({ customer_id: null, product_id: null, quantity: '1' })
 const form = ref<VForm>()
-/**
- * Collects every server page before exposing complete selector options.
- * @param getPage - Existing resource service called with a zero-based page.
- * @returns All items, or rejects if any page fails.
- */
-async function loadOptions<T>(getPage: (page: number) => Promise<PageResponse<T>>): Promise<T[]> {
-  const items: T[] = []
-  let page = 0
-  let totalPages: number
-  do {
-    const result = await getPage(page)
-    items.push(...result.content)
-    totalPages = result.totalPages
-    page++
-  } while (page < totalPages)
-  return items
-}
-
-// Each query resolves only after every page succeeds; retry restarts the complete load.
-const products = useQuery({
-  queryKey: ['products', 'order-form-options'],
-  enabled: computed(() => props.modelValue),
-  queryFn: () => loadOptions((page) => productsService.getAll({ page, size: 1000 })),
-})
-const customers = useQuery({
-  queryKey: computed(() => ['customers', auth.claims?.jti ?? null, 'order-form-options'] as const),
-  enabled: computed(() => props.modelValue && !!props.order && auth.isAuthenticated),
-  queryFn: ({ queryKey }) => {
-    const sessionId = queryKey[1]
-    const token = auth.token
-    return loadOptions((page) => {
-      // Do not dispatch later pages with credentials from a replacement session.
-      if (!token || !auth.isAuthenticated || auth.token !== token || auth.claims?.jti !== sessionId) {
-        throw new Error('Session changed before loading customer options')
-      }
-      return customersService.getAll({ page, size: 1000 })
-    })
-  },
-})
+const { products, customers } = useOrderFormOptions(computed(() => props.modelValue), computed(() => !!props.order))
 // The edit endpoint is independent of the cart, so the cart query is disabled there.
 const cart = useCart(computed(() => props.modelValue && !props.order))
 const orderId = computed(() => props.modelValue ? props.order?.id ?? null : null)
