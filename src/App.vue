@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useSnackbar } from '@/composables/useSnackbar'
+import { queryClient } from '@/plugins/query'
 
 const authStore = useAuthStore()
 const router = useRouter()
 const verificationStatus = ref<'idle' | 'valid' | 'unauthenticated' | 'unavailable'>('idle')
 const { visible: snackbarVisible, message: snackbarMessage, color: snackbarColor } = useSnackbar()
+
+// Customer payloads must not remain in the cache after a session is replaced.
+watch(() => authStore.claims?.jti, (current, previous) => {
+  if (!previous || current === previous) return
+  queryClient.removeQueries({ queryKey: ['customers', previous] })
+  const cache = queryClient.getMutationCache()
+  for (const mutation of cache.findAll({ mutationKey: ['customers'] })) cache.remove(mutation)
+}, { flush: 'sync' })
 
 /**
  * Verifies restored credentials before displaying routes and redirects failed sessions.
