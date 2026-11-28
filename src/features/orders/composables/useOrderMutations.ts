@@ -1,0 +1,143 @@
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useAuthStore } from '@/stores/auth'
+import * as service from '../service'
+import * as cartService from '../cart.service'
+import type { CartItemRequest, CartItemUpdateRequest, OrderRequest, OrderStatusUpdateRequest } from '../types'
+
+/** Identifies the order and replacement fields. */
+export interface OrderUpdateVariables {
+  id: number
+  request: OrderRequest
+}
+
+/** Identifies the order and requested status. */
+export interface OrderStatusVariables {
+  id: number
+  request: OrderStatusUpdateRequest
+}
+
+/** Identifies a cart line and its new quantity. */
+export interface CartUpdateVariables {
+  id: number
+  request: CartItemUpdateRequest
+}
+
+/**
+ * Invalidates only data belonging to the session that started an operation.
+ * @returns A callback that refreshes affected order, cart and customer data.
+ */
+function useRefresh() {
+  const auth = useAuthStore()
+  const client = useQueryClient()
+  return async (session: string | null, cart: boolean): Promise<void> => {
+    if (!session || auth.claims?.jti !== session || !auth.isAuthenticated) return
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['orders', session] }),
+      client.invalidateQueries({ queryKey: ['customers', session] }),
+      ...(cart ? [client.invalidateQueries({ queryKey: ['cart', session] })] : []),
+    ])
+  }
+}
+
+/**
+ * Checks out the current cart and refreshes related server data.
+ * @returns The checkout mutation and its pending state.
+ */
+export function useCheckout() {
+  const auth = useAuthStore()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationKey: ['orders'],
+    mutationFn: service.checkout,
+    onMutate: () => auth.claims?.jti ?? null,
+    onSuccess: (_order, _variables, session) => refresh(session ?? null, true),
+  })
+}
+
+/**
+ * Replaces an order without going through the cart.
+ * @returns A mutation accepting the order identifier and replacement fields.
+ */
+export function useUpdateOrder() {
+  const auth = useAuthStore()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationKey: ['orders'],
+    mutationFn: ({ id, request }: OrderUpdateVariables) => service.updateOrder(id, request),
+    onMutate: () => auth.claims?.jti ?? null,
+    onSuccess: (_order, _variables, session) => refresh(session ?? null, false),
+  })
+}
+
+/**
+ * Changes an order's status and invalidates affected order views.
+ * @returns A mutation accepting an identifier and status request.
+ */
+export function useUpdateOrderStatus() {
+  const auth = useAuthStore()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationKey: ['orders'],
+    mutationFn: ({ id, request }: OrderStatusVariables) => service.updateStatus(id, request),
+    onMutate: () => auth.claims?.jti ?? null,
+    onSuccess: (_order, _variables, session) => refresh(session ?? null, false),
+  })
+}
+
+/**
+ * Deletes an order and refreshes both order and customer histories.
+ * @returns A mutation accepting an order identifier.
+ */
+export function useDeleteOrder() {
+  const auth = useAuthStore()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationKey: ['orders'],
+    mutationFn: service.deleteOrder,
+    onMutate: () => auth.claims?.jti ?? null,
+    onSuccess: (_order, _variables, session) => refresh(session ?? null, false),
+  })
+}
+
+/**
+ * Provides cart mutations without overwriting a replacement session's cache.
+ * @returns Add, update, remove and clear mutations.
+ */
+export function useCartMutations() {
+  const auth = useAuthStore()
+  const client = useQueryClient()
+  /** Refreshes the cart only if the originating session is still active.
+   * @param session - Session identifier captured when the mutation started.
+   * @returns A promise that settles after invalidation.
+   */
+  async function refresh(session: string | null): Promise<void> {
+    if (session && auth.isAuthenticated && auth.claims?.jti === session) {
+      await client.invalidateQueries({ queryKey: ['cart', session] })
+    }
+  }
+  const options = {
+    mutationKey: ['cart'],
+    onMutate: () => auth.claims?.jti ?? null,
+  }
+  const add = useMutation({
+    ...options,
+    mutationFn: (request: CartItemRequest) => cartService.addItem(request),
+    onSuccess: (_cart, _request, session) => refresh(session ?? null),
+  })
+  const update = useMutation({
+    ...options,
+    mutationFn: ({ id, request }: CartUpdateVariables) => cartService.updateItem(id, request),
+    onSuccess: (_cart, _request, session) => refresh(session ?? null),
+  })
+  const remove = useMutation({
+    ...options,
+    mutationFn: cartService.removeItem,
+    onSuccess: (_cart, _id, session) => refresh(session ?? null),
+  })
+  const clear = useMutation({
+    ...options,
+    mutationFn: cartService.clearCart,
+    onSuccess: (_cart, _variables, session) => refresh(session ?? null),
+  })
+  return { add, update, remove, clear }
+}
