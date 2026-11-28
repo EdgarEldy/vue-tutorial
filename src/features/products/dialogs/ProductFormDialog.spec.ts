@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
@@ -173,6 +174,7 @@ describe('product form dialog', () => {
     await view.rerender({ modelValue: false, product })
     await view.rerender({ modelValue: true, product: { ...product, id: 8, product_name: 'New draft' } })
     resolve(product)
+    await flushPromises()
     await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('New draft'))
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
