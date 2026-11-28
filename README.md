@@ -639,16 +639,16 @@ Depends on `feature/core-architecture`.
 
 ### Tasks
 
-- [ ] `src/features/customers/types.ts` -- `CustomerRequest`, `CustomerResponse`, `OrderedProductResponse`
-- [ ] `src/features/customers/service.ts` -- `getAll`, `getById`, `getOrders`, `create`, `update`, `delete`
-- [ ] `src/features/customers/composables/useCustomers.ts`
-- [ ] `src/features/customers/composables/useCustomerMutations.ts`
-- [ ] `src/features/customers/views/CustomersView.vue` -- name search (debounced); "View orders" navigates to customer orders view
-- [ ] `src/features/customers/views/CustomerDetailView.vue` -- info card; `products` table; `total`; link to customer orders
-- [ ] `src/features/customers/views/CustomerOrdersView.vue` -- paginated orders for one customer; "View details" navigates to order detail
-- [ ] `src/features/customers/dialogs/CustomerFormDialog.vue` -- telephone regex; 422 shown in `v-alert`
-- [ ] `src/features/customers/customers.routes.ts`
-- [ ] Tests: search parameter, 422 display, customer orders pagination
+- [x] `src/features/customers/types.ts` -- `CustomerRequest`, `CustomerResponse`, `OrderedProductResponse`
+- [x] `src/features/customers/service.ts` -- `getAll`, `getById`, `getOrders`, `create`, `update`, `delete`
+- [x] `src/features/customers/composables/useCustomers.ts`
+- [x] `src/features/customers/composables/useCustomerMutations.ts`
+- [x] `src/features/customers/views/CustomersView.vue` -- name search (debounced); "View orders" navigates to customer orders view
+- [x] `src/features/customers/views/CustomerDetailView.vue` -- info card; `products` table; `total`; link to customer orders
+- [x] `src/features/customers/views/CustomerOrdersView.vue` -- paginated orders for one customer; "View details" navigates to order detail
+- [x] `src/features/customers/dialogs/CustomerFormDialog.vue` -- telephone regex; 422 shown in `v-alert`
+- [x] `src/features/customers/customers.routes.ts`
+- [x] Tests: search parameter, 422 display, customer orders pagination
 
 ## feature/orders
 
