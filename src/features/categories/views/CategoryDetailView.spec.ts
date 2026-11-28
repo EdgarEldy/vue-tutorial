@@ -82,4 +82,19 @@ describe('CategoryDetailView', () => {
     await view.findByText('Novel')
     expect(calls).toBe(2)
   })
+
+  it('reloads detail when the real route reuses the view with another ID', async () => {
+    const calls: string[] = []
+    server.use(http.get('*/api/v1/categories/:id', ({ params }) => {
+      const id = String(params.id)
+      calls.push(id)
+      return HttpResponse.json({ data: id === '12' ? category : { ...category, id: 13, category_name: 'Music', products: [] } })
+    }))
+    const view = await setup()
+    await view.findByText('Books')
+    await router.push('/categories/13')
+    await view.findByText('Music')
+    expect(view.queryByText('Books')).toBeNull()
+    expect(calls).toEqual(['12', '13'])
+  })
 })
