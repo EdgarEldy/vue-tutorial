@@ -23,7 +23,7 @@ async function setup(existing: typeof category | null = null, roles = ['ADMIN'])
 }
 
 describe('CategoryFormDialog', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   afterAll(() => server.close())
   beforeEach(() => {
     localStorage.clear()
