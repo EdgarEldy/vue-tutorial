@@ -35,6 +35,8 @@ const selected = ref<CustomerResponse | null>(null)
 const formOpen = ref(false)
 const deleteOpen = ref(false)
 const message = ref('')
+const errorKind = ref<AppError['kind'] | null>(null)
+const reloading = ref(false)
 const pageMessage = ref('')
 let generation = 0
 watch(() => auth.token, () => {
@@ -43,7 +45,13 @@ watch(() => auth.token, () => {
   deleteOpen.value = false
   selected.value = null
   message.value = ''
+  errorKind.value = null
   pageMessage.value = ''
+  reloading.value = false
+  clearTimeout(timer)
+  search.value = ''
+  debouncedSearch.value = ''
+  page.value = 1
 }, { flush: 'sync' })
 onBeforeUnmount(() => { generation++; clearTimeout(timer) })
 const headers = computed(() => [
@@ -67,6 +75,7 @@ function open(customer: CustomerResponse | null, target: 'form' | 'delete'): voi
   generation++
   selected.value = customer
   message.value = ''
+  errorKind.value = null
   pageMessage.value = ''
   if (target === 'form') formOpen.value = true
   else deleteOpen.value = true
@@ -78,12 +87,13 @@ function open(customer: CustomerResponse | null, target: 'form' | 'delete'): voi
  */
 async function remove(): Promise<void> {
   const customer = selected.value
-  if (!customer || !auth.isAuthenticated || !isAdmin.value || deletion.isPending.value) return
+  if (!customer || !auth.isAuthenticated || !isAdmin.value || deletion.isPending.value || reloading.value) return
   const opening = generation
   const token = auth.token
   const oldPage = page.value
   const lastRow = data.value?.content.length === 1
   message.value = ''
+  errorKind.value = null
   try {
     await deletion.mutateAsync(customer.id)
     if (opening !== generation || token !== auth.token) return
@@ -92,8 +102,41 @@ async function remove(): Promise<void> {
   } catch (error) {
     if (opening !== generation || token !== auth.token) return
     if (error instanceof AppError && ['FORBIDDEN', 'UNAUTHENTICATED'].includes(error.kind)) return
+    errorKind.value = error instanceof AppError ? error.kind : 'SERVER'
     message.value = error instanceof AppError && !['SERVER', 'NETWORK'].includes(error.kind)
       ? error.message : 'Unable to delete the customer. Please try again.'
+  }
+}
+
+/**
+ * Refreshes the list before retrying a conflicting deletion.
+ * @returns A promise that settles after the reload.
+ */
+async function reloadDeletion(): Promise<void> {
+  const customer = selected.value
+  if (!customer || !deleteOpen.value || !auth.isAuthenticated || !isAdmin.value || deletion.isPending.value || reloading.value) return
+  const opening = generation
+  const token = auth.token
+  reloading.value = true
+  try {
+    const result = await refetch()
+    if (opening !== generation || token !== auth.token || !deleteOpen.value) return
+    if (!result.isSuccess || !result.data) {
+      message.value = 'Unable to reload customers. Please try again.'
+      errorKind.value = 'CONFLICT'
+      return
+    }
+    const refreshed = result.data.content.find((item) => item.id === customer.id)
+    if (!refreshed) {
+      deleteOpen.value = false
+      pageMessage.value = 'This customer is no longer on the current page.'
+      return
+    }
+    selected.value = refreshed
+    message.value = ''
+    errorKind.value = null
+  } finally {
+    if (opening === generation) reloading.value = false
   }
 }
 
@@ -130,8 +173,9 @@ function onNotFound(): void {
       </template>
     </v-data-table-server>
     <CustomerFormDialog v-model="formOpen" :customer="selected" @not-found="onNotFound" />
-    <ConfirmDialog v-model="deleteOpen" title="Delete customer" message="Delete this customer?" confirm-text="Delete" confirm-color="error" :loading="deletion.isPending.value" @confirm="remove">
-      <p>Delete {{ selected?.first_name }} {{ selected?.last_name }}?</p><v-alert v-if="message" type="error" variant="tonal" class="mt-4">{{ message }}</v-alert>
+    <ConfirmDialog v-model="deleteOpen" title="Delete customer" message="Delete this customer?" confirm-text="Delete" confirm-color="error" :loading="deletion.isPending.value || reloading" @confirm="remove">
+      <p>Delete {{ selected?.first_name }} {{ selected?.last_name }}?</p>
+      <v-alert v-if="message" type="error" variant="tonal" class="mt-4">{{ message }} <v-btn v-if="errorKind === 'CONFLICT'" variant="text" :loading="reloading" @click="reloadDeletion">Reload</v-btn></v-alert>
     </ConfirmDialog>
   </div>
 </template>
