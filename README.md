@@ -248,7 +248,7 @@ Validation rules enforced by the backend (mirror them in the forms):
 - Registration creates a **disabled** account; the user receives a 6-digit OTP by email and must
   activate before logging in. A **locked** account cannot log in either.
 - The `login` 401 is the same for wrong email and wrong password: show the backend message, never redirect.
-- `logout` blacklists the JWT server-side: call it, then `clearToken()` even if the call fails.
+- `logout` starts server-side JWT blacklisting and immediately clears the local session, even if the call fails.
 - An admin **cannot lock their own account** (`422`); disable that action on the current user's row.
 - Deleting a role still assigned to users, or a permission still assigned to roles, returns `422`.
 - Deleting a category that still has products returns `422`.
@@ -389,16 +389,23 @@ Each `features/<name>/` folder contains:
 
 ### Session
 
-- `login` returns `access_token`. Store it in `localStorage` under a single key.
+- `login` returns `access_token`. With Remember me selected (the default), store it in
+  `localStorage`; otherwise, store it in `sessionStorage` for the current tab. A tab-scoped
+  session does not remove a persistent session shared with other tabs. New tabs can still
+  restore that persistent session. Signing out suppresses persistent fallback in the current
+  tab so another account is not restored there automatically. If the browser blocks the tab
+  state needed to prevent unsafe account restoration, a new sign-in is rejected with an error.
 - `src/utils/jwt.ts` decodes the payload (base64url -> JSON, no signature check) into
   `{ sub, roles, permissions, exp, jti }`.
 - `src/stores/auth.ts` (Pinia) exposes: `token`, `claims`, `roles`, `permissions`, `isAuthenticated`,
   `isAdmin`, `setToken`, `clearToken`.
 - **Roles and permissions come from JWT claims**, not from `/auth/me`.
 - On app start (`App.vue` `onMounted`), if a stored token is still valid (check `exp`), rebuild
-  the session and call `/auth/me`; if the call fails, clear the session.
+  the session and call `/auth/me` with a 10-second timeout; protected content is withheld
+  until verification completes. If the call fails, clear the session and return to login.
 - On `401`, clear the session, redirect to `/login?returnUrl=<path>`.
-- `logout` calls the backend, then `clearToken()` even if the call fails.
+- `logout` starts a bounded backend revocation request and clears the local session immediately,
+  even if the request fails.
 
 ### Sending the token
 
@@ -426,7 +433,8 @@ Each `features/<name>/` folder contains:
 | Customers and orders (read)                                     | Authenticated: `authenticated` guard on the route                        |
 | Create, update, delete: categories, products, customers, orders | `v-role="'ADMIN'"` on action buttons                                      |
 | Administration (users, roles, permissions)                      | `role('ADMIN')` guard on routes; nav entry hidden via `v-role`            |
-| Own profile                                                     | Any authenticated user                                                    |
+| Own profile read                                                | Any authenticated user                                                    |
+| Own profile update                                              | `role('ADMIN')`; the API contract marks `PUT /users/{id}` ADMIN-only      |
 
 ## Error handling
 
@@ -474,32 +482,32 @@ Test files follow the `*.spec.ts` / `*.spec.vue` convention and live next to the
 
 ### Tasks
 
-- [ ] `vite.config.ts` -- proxy `/api/v1` to `http://localhost:8080`; path alias `@`
-- [ ] `src/types/api.ts` -- `ApiResponse`, `PageResponse`, `ProblemDetail`, `AppError`
-- [ ] `src/utils/jwt.ts` -- decode JWT payload (no signature check); tests for `roles`, `permissions`, `exp`
-- [ ] `src/utils/errorMapper.ts` -- maps status codes and `ProblemDetail` to `AppError`; tests for every kind
-- [ ] `src/plugins/axios.ts` -- `api` (Bearer token interceptor) + error response interceptor + `publicApi` (no auth); tests that Bearer is added only to `api`
-- [ ] `src/plugins/vuetify.ts` -- Vuetify theme, component defaults, icons
-- [ ] `src/plugins/query.ts` -- `QueryClient` with global defaults; exports `VueQueryPlugin`
-- [ ] `src/stores/auth.ts` -- Pinia: `setToken` (decode + persist), `clearToken`, `isAuthenticated`, `isAdmin`, `hasRole`, `hasPermission`; tests for every action
-- [ ] `src/composables/useAuth.ts` -- returns the Pinia auth store slice
-- [ ] `src/composables/useHasRole.ts` -- returns `computed<boolean>` from `authStore.roles`
-- [ ] `src/composables/useHasPermission.ts` -- returns `computed<boolean>` from `authStore.permissions`
-- [ ] `src/composables/usePagination.ts` -- `page`, `size`, `sort` state; resets page on filter change
-- [ ] `src/router/guards.ts` -- `authenticated`, `role(name)`, `permission(name)` guard factories; tests for redirect and pass-through
-- [ ] `src/router/index.ts` -- `createRouter` with lazy feature routes; guards registered via `beforeEach`; route `meta` for required role / permission
-- [ ] `src/directives/role.ts` -- `v-role` custom directive; tests for DOM removal/restore
-- [ ] `src/directives/permission.ts` -- `v-permission` custom directive; tests
-- [ ] `src/directives/index.ts` -- registers both directives globally
-- [ ] `src/components/ui/LoadingSpinner.vue`
-- [ ] `src/components/ui/ErrorBanner.vue` -- error state with a retry emit
-- [ ] `src/components/ui/EmptyState.vue`
-- [ ] `src/components/ui/PageHeader.vue` -- title + optional `#actions` slot
-- [ ] `src/components/ui/ConfirmDialog.vue` -- reusable confirm via Vuetify `v-dialog`
-- [ ] `src/components/layout/Shell.vue` -- `v-navigation-drawer` + `v-app-bar` + `v-main` + `RouterView`; "Administration" section hidden via `v-role`; user menu with logout
-- [ ] `src/components/layout/NotFound.vue` -- 404 view
-- [ ] `src/App.vue` -- `RouterView` only; session restore on `onMounted`
-- [ ] `src/main.ts` -- `createApp`, Vuetify, Pinia, router, directives, `VueQueryPlugin`
+- [x] `vite.config.ts` -- proxy `/api/v1` to `http://localhost:8080`; path alias `@`
+- [x] `src/types/api.ts` -- `ApiResponse`, `PageResponse`, `ProblemDetail`, `AppError`
+- [x] `src/utils/jwt.ts` -- decode JWT payload (no signature check); tests for `roles`, `permissions`, `exp`
+- [x] `src/utils/errorMapper.ts` -- maps status codes and `ProblemDetail` to `AppError`; tests for every kind
+- [x] `src/plugins/axios.ts` -- `api` (Bearer token interceptor) + error response interceptor + `publicApi` (no auth); tests that Bearer is added only to `api`
+- [x] `src/plugins/vuetify.ts` -- Vuetify theme, component defaults, icons
+- [x] `src/plugins/query.ts` -- `QueryClient` with global defaults; exports `VueQueryPlugin`
+- [x] `src/stores/auth.ts` -- Pinia: `setToken` (decode + persist), `clearToken`, `isAuthenticated`, `isAdmin`, `hasRole`, `hasPermission`; tests for every action
+- [x] `src/composables/useAuth.ts` -- returns the Pinia auth store slice
+- [x] `src/composables/useHasRole.ts` -- returns `computed<boolean>` from `authStore.roles`
+- [x] `src/composables/useHasPermission.ts` -- returns `computed<boolean>` from `authStore.permissions`
+- [x] `src/composables/usePagination.ts` -- `page`, `size`, `sort` state; resets page on filter change
+- [x] `src/router/guards.ts` -- `authenticated`, `role(name)`, `permission(name)` guard factories; tests for redirect and pass-through
+- [x] `src/router/index.ts` -- `createRouter` with lazy feature routes; guards registered via `beforeEach`; route `meta` for required role / permission
+- [x] `src/directives/role.ts` -- `v-role` custom directive; tests for DOM removal/restore
+- [x] `src/directives/permission.ts` -- `v-permission` custom directive; tests
+- [x] `src/directives/index.ts` -- registers both directives globally
+- [x] `src/components/ui/LoadingSpinner.vue`
+- [x] `src/components/ui/ErrorBanner.vue` -- error state with a retry emit
+- [x] `src/components/ui/EmptyState.vue`
+- [x] `src/components/ui/PageHeader.vue` -- title + optional `#actions` slot
+- [x] `src/components/ui/ConfirmDialog.vue` -- reusable confirm via Vuetify `v-dialog`
+- [x] `src/components/layout/Shell.vue` -- `v-navigation-drawer` + `v-app-bar` + `v-main` + `RouterView`; "Administration" section hidden via `v-role`; user menu with logout
+- [x] `src/components/layout/NotFound.vue` -- 404 view
+- [x] `src/App.vue` -- `RouterView` only; session restore on `onMounted`
+- [x] `src/main.ts` -- `createApp`, Vuetify, Pinia, router, directives, `VueQueryPlugin`
 
 ## feature/auth
 
@@ -514,22 +522,22 @@ Depends on `feature/core-architecture`.
 | `/activate-account`             | `POST /api/v1/auth/activate-account`| Email + 6-digit OTP; 400 shown in `v-alert`; success navigates to `/login`.                                  |
 | `/forgot-password`              | `POST /api/v1/auth/forgot-password` | Email only; always show neutral confirmation.                                                                 |
 | `/reset-password?token=`        | `POST /api/v1/auth/reset-password`  | New password + confirm; token from query string; success navigates to `/login`.                               |
-| `/profile` (authenticated)      | `GET /auth/me`, `PUT /users/{id}`   | Account info + JWT roles/permissions + edit dialog for username and email.                                    |
+| `/profile` (authenticated)      | `GET /auth/me`, `PUT /users/{id}`   | Account info + JWT roles/permissions; ADMIN users can edit username and email as required by the API contract. |
 
 ### Tasks
 
-- [ ] `src/features/auth/types.ts` -- `RegisterRequest`, `ActivateAccountRequest`, `LoginRequest`, `AuthResponse`, `ForgotPasswordRequest`, `ResetPasswordRequest`
-- [ ] `src/features/auth/service.ts` -- `login`, `register`, `activateAccount`, `logout`, `forgotPassword`, `resetPassword`, `me`; uses `publicApi` for public endpoints, `api` for logout and me
-- [ ] `src/features/auth/composables/useAuthMutations.ts` -- `useMutation` wrappers for every auth operation
-- [ ] `src/features/auth/views/LoginView.vue` -- Vuetify `v-form`; inline 401 `v-alert`; returnUrl redirect
-- [ ] `src/features/auth/views/RegisterView.vue` -- 6-field form; password-match cross-field rule
-- [ ] `src/features/auth/views/ActivateAccountView.vue` -- email + 6-digit OTP `v-text-field`; 400 shown in `v-alert`
-- [ ] `src/features/auth/views/ForgotPasswordView.vue` -- email form; always shows success after submit
-- [ ] `src/features/auth/views/ResetPasswordView.vue` -- new_password + confirm; reads `?token=`
-- [ ] `src/features/auth/views/ProfileView.vue` -- current user info, JWT roles/permissions, edit dialog
-- [ ] `src/features/auth/dialogs/EditProfileDialog.vue` -- username + email fields; maps 422 errors
-- [ ] `src/features/auth/auth.routes.ts` -- public auth routes + protected `/profile` route
-- [ ] Tests: login 401 inline error (not a redirect), register 400 field mapping, JWT decoding, session restore, logout clears state when call fails, authenticated guard redirect
+- [x] `src/features/auth/types.ts` -- `RegisterRequest`, `ActivateAccountRequest`, `LoginRequest`, `AuthResponse`, `ForgotPasswordRequest`, `ResetPasswordRequest`
+- [x] `src/features/auth/service.ts` -- `login`, `register`, `activateAccount`, `logout`, `forgotPassword`, `resetPassword`, `me`; uses `publicApi` for public endpoints, `api` for logout and me
+- [x] `src/features/auth/composables/useAuthMutations.ts` -- `useMutation` wrappers for every auth operation
+- [x] `src/features/auth/views/LoginView.vue` -- Vuetify `v-form`; inline 401 `v-alert`; returnUrl redirect
+- [x] `src/features/auth/views/RegisterView.vue` -- 6-field form; password-match cross-field rule
+- [x] `src/features/auth/views/ActivateAccountView.vue` -- email + 6-digit OTP `v-text-field`; 400 shown in `v-alert`
+- [x] `src/features/auth/views/ForgotPasswordView.vue` -- email form; always shows success after submit
+- [x] `src/features/auth/views/ResetPasswordView.vue` -- new_password + confirm; reads `?token=`
+- [x] `src/features/auth/views/ProfileView.vue` -- current user info, JWT roles/permissions, ADMIN-only edit action
+- [x] `src/features/auth/dialogs/EditProfileDialog.vue` -- username + email fields; maps 422 errors
+- [x] `src/features/auth/auth.routes.ts` -- public auth routes + protected `/profile` route
+- [x] Tests: login 401 inline error (not a redirect), register 400 field mapping, JWT decoding, session restore, logout clears state when call fails, authenticated guard redirect
 
 ## feature/rbac
 
@@ -545,28 +553,28 @@ Depends on `feature/auth`. All routes use the `role('ADMIN')` guard.
 
 ### Tasks
 
-- [ ] `src/features/users/types.ts` -- `UserResponse`, `UpdateProfileRequest`, `UpdateUserRolesRequest`
-- [ ] `src/features/users/service.ts` -- `getAll`, `getById`, `update`, `delete`, `lock`, `unlock`, `updateRoles`
-- [ ] `src/features/users/composables/useUsers.ts` -- `useQuery` wrappers
-- [ ] `src/features/users/composables/useUserMutations.ts` -- `useMutation` wrappers
-- [ ] `src/features/users/views/UsersView.vue` -- paginated table; lock/unlock; delete with confirm; `v-role` gating; cannot lock own account
-- [ ] `src/features/users/dialogs/EditUserDialog.vue` -- username + email; maps 422
-- [ ] `src/features/users/dialogs/ManageRolesDialog.vue` -- current roles from `GET /users/{id}`; all roles as `v-checkbox`; diff `{ add, remove }` via `PATCH /users/{id}/roles`; Save disabled when diff is empty
-- [ ] `src/features/roles/types.ts` -- `RoleResponse`, `RoleRequest`, `UpdateRolePermissionsRequest`
-- [ ] `src/features/roles/service.ts` -- `getAll`, `create`, `update`, `delete`, `updatePermissions`
-- [ ] `src/features/roles/composables/useRoles.ts`
-- [ ] `src/features/roles/composables/useRoleMutations.ts`
-- [ ] `src/features/roles/views/RolesView.vue` -- paginated table; create/edit; delete; "Manage permissions" dialog; 422 on delete shown in `v-alert`
-- [ ] `src/features/roles/dialogs/RoleFormDialog.vue`
-- [ ] `src/features/roles/dialogs/ManagePermissionsDialog.vue` -- all permissions as `v-checkbox`; diff via `PATCH /roles/{roleId}/permissions`
-- [ ] `src/features/permissions/types.ts`
-- [ ] `src/features/permissions/service.ts`
-- [ ] `src/features/permissions/composables/usePermissions.ts`
-- [ ] `src/features/permissions/composables/usePermissionMutations.ts`
-- [ ] `src/features/permissions/views/PermissionsView.vue`
-- [ ] `src/features/permissions/dialogs/PermissionFormDialog.vue`
-- [ ] `src/features/rbac/rbac.routes.ts` -- routes with `role('ADMIN')` guard in `meta`
-- [ ] Tests: `ManageRolesDialog` diff logic and PATCH payload, own-account lock disabled, 422 display on delete, guard redirect
+- [x] `src/features/users/types.ts` -- `UserResponse`, `UpdateProfileRequest`, `UpdateUserRolesRequest`
+- [x] `src/features/users/service.ts` -- `getAll`, `getById`, `update`, `delete`, `lock`, `unlock`, `updateRoles`
+- [x] `src/features/users/composables/useUsers.ts` -- `useQuery` wrappers
+- [x] `src/features/users/composables/useUserMutations.ts` -- `useMutation` wrappers
+- [x] `src/features/users/views/UsersView.vue` -- paginated table; lock/unlock; delete with confirm; `v-role` gating; cannot lock own account
+- [x] `src/features/users/dialogs/EditUserDialog.vue` -- username + email; maps 422
+- [x] `src/features/users/dialogs/ManageRolesDialog.vue` -- current roles from `GET /users/{id}`; all roles as `v-checkbox`; diff `{ add, remove }` via `PATCH /users/{id}/roles`; Save disabled when diff is empty
+- [x] `src/features/roles/types.ts` -- `RoleResponse`, `RoleRequest`, `UpdateRolePermissionsRequest`
+- [x] `src/features/roles/service.ts` -- `getAll`, `create`, `update`, `delete`, `updatePermissions`
+- [x] `src/features/roles/composables/useRoles.ts`
+- [x] `src/features/roles/composables/useRoleMutations.ts`
+- [x] `src/features/roles/views/RolesView.vue` -- paginated table; create/edit; delete; "Manage permissions" dialog; 422 on delete shown in `v-alert`
+- [x] `src/features/roles/dialogs/RoleFormDialog.vue`
+- [x] `src/features/roles/dialogs/ManagePermissionsDialog.vue` -- all permissions as `v-checkbox`; diff via `PATCH /roles/{roleId}/permissions`
+- [x] `src/features/permissions/types.ts`
+- [x] `src/features/permissions/service.ts`
+- [x] `src/features/permissions/composables/usePermissions.ts`
+- [x] `src/features/permissions/composables/usePermissionMutations.ts`
+- [x] `src/features/permissions/views/PermissionsView.vue`
+- [x] `src/features/permissions/dialogs/PermissionFormDialog.vue`
+- [x] `src/features/rbac/rbac.routes.ts` -- routes with `role('ADMIN')` guard in `meta`
+- [x] Tests: `ManageRolesDialog` diff logic and PATCH payload, own-account lock disabled, 422 display on delete, guard redirect
 
 ## feature/categories
 
@@ -582,15 +590,15 @@ Depends on `feature/core-architecture`.
 
 ### Tasks
 
-- [ ] `src/features/categories/types.ts`
-- [ ] `src/features/categories/service.ts` -- `getAll`, `getById`, `create`, `update`, `delete`
-- [ ] `src/features/categories/composables/useCategories.ts`
-- [ ] `src/features/categories/composables/useCategoryMutations.ts`
-- [ ] `src/features/categories/views/CategoriesView.vue` -- paginated table; loading/error/empty states
-- [ ] `src/features/categories/views/CategoryDetailView.vue` -- detail card + products table
-- [ ] `src/features/categories/dialogs/CategoryFormDialog.vue`
-- [ ] `src/features/categories/categories.routes.ts`
-- [ ] Tests: list states, dialog validation and error display, delete 422 path
+- [x] `src/features/categories/types.ts`
+- [x] `src/features/categories/service.ts` -- `getAll`, `getById`, `create`, `update`, `delete`
+- [x] `src/features/categories/composables/useCategories.ts`
+- [x] `src/features/categories/composables/useCategoryMutations.ts`
+- [x] `src/features/categories/views/CategoriesView.vue` -- paginated table; loading/error/empty states
+- [x] `src/features/categories/views/CategoryDetailView.vue` -- detail card + products table
+- [x] `src/features/categories/dialogs/CategoryFormDialog.vue`
+- [x] `src/features/categories/categories.routes.ts`
+- [x] Tests: list states, dialog validation and error display, delete 422 path
 
 ## feature/products
 
@@ -606,15 +614,15 @@ Depends on `feature/categories`.
 
 ### Tasks
 
-- [ ] `src/features/products/types.ts`
-- [ ] `src/features/products/service.ts` -- `getAll` (with filters), `getById`, `create`, `update`, `delete`
-- [ ] `src/features/products/composables/useProducts.ts`
-- [ ] `src/features/products/composables/useProductMutations.ts`
-- [ ] `src/features/products/views/ProductsView.vue` -- filter bar (`v-select` for category, `v-text-field` debounced for name, min/max price); any change resets page to 0; empty filters not sent
-- [ ] `src/features/products/views/ProductDetailView.vue`
-- [ ] `src/features/products/dialogs/ProductFormDialog.vue` -- category `v-select` loaded from service; `409` keeps dialog open, offer reload
-- [ ] `src/features/products/products.routes.ts`
-- [ ] Tests: filter parameters, empty filters omitted, 409 handling
+- [x] `src/features/products/types.ts`
+- [x] `src/features/products/service.ts` -- `getAll` (with filters), `getById`, `create`, `update`, `delete`
+- [x] `src/features/products/composables/useProducts.ts`
+- [x] `src/features/products/composables/useProductMutations.ts`
+- [x] `src/features/products/views/ProductsView.vue` -- filter bar (`v-select` for category, `v-text-field` debounced for name, min/max price); any change resets page to 0; empty filters not sent
+- [x] `src/features/products/views/ProductDetailView.vue`
+- [x] `src/features/products/dialogs/ProductFormDialog.vue` -- category `v-select` loaded from service; `409` keeps dialog open, offer reload
+- [x] `src/features/products/products.routes.ts`
+- [x] Tests: filter parameters, empty filters omitted, 409 handling
 
 ## feature/customers
 
@@ -631,16 +639,16 @@ Depends on `feature/core-architecture`.
 
 ### Tasks
 
-- [ ] `src/features/customers/types.ts` -- `CustomerRequest`, `CustomerResponse`, `OrderedProductResponse`
-- [ ] `src/features/customers/service.ts` -- `getAll`, `getById`, `getOrders`, `create`, `update`, `delete`
-- [ ] `src/features/customers/composables/useCustomers.ts`
-- [ ] `src/features/customers/composables/useCustomerMutations.ts`
-- [ ] `src/features/customers/views/CustomersView.vue` -- name search (debounced); "View orders" navigates to customer orders view
-- [ ] `src/features/customers/views/CustomerDetailView.vue` -- info card; `products` table; `total`; link to customer orders
-- [ ] `src/features/customers/views/CustomerOrdersView.vue` -- paginated orders for one customer; "View details" navigates to order detail
-- [ ] `src/features/customers/dialogs/CustomerFormDialog.vue` -- telephone regex; 422 shown in `v-alert`
-- [ ] `src/features/customers/customers.routes.ts`
-- [ ] Tests: search parameter, 422 display, customer orders pagination
+- [x] `src/features/customers/types.ts` -- `CustomerRequest`, `CustomerResponse`, `OrderedProductResponse`
+- [x] `src/features/customers/service.ts` -- `getAll`, `getById`, `getOrders`, `create`, `update`, `delete`
+- [x] `src/features/customers/composables/useCustomers.ts`
+- [x] `src/features/customers/composables/useCustomerMutations.ts`
+- [x] `src/features/customers/views/CustomersView.vue` -- name search (debounced); "View orders" navigates to customer orders view
+- [x] `src/features/customers/views/CustomerDetailView.vue` -- info card; `products` table; `total`; link to customer orders
+- [x] `src/features/customers/views/CustomerOrdersView.vue` -- paginated orders for one customer; "View details" navigates to order detail
+- [x] `src/features/customers/dialogs/CustomerFormDialog.vue` -- telephone regex; 422 shown in `v-alert`
+- [x] `src/features/customers/customers.routes.ts`
+- [x] Tests: search parameter, 422 display, customer orders pagination
 
 ## feature/orders
 
@@ -657,16 +665,18 @@ Depends on `feature/products` and `feature/customers`.
 
 ### Tasks
 
-- [ ] `src/features/orders/types.ts` -- `OrderRequest`, `OrderStatusUpdateRequest`, `OrderResponse`, `OrderItemResponse`, `OrderCustomerResponse`, `CartItemRequest`, `CartItemUpdateRequest`, `CartItemResponse`, `CartResponse`
-- [ ] `src/features/orders/service.ts` -- `getAll`, `getById`, `checkout` (POST with no body), `update`, `delete`, `updateStatus`, `addToCart`, `clearCart`
-- [ ] `src/features/orders/composables/useOrders.ts`
-- [ ] `src/features/orders/composables/useOrderMutations.ts`
-- [ ] `src/features/orders/views/OrdersView.vue` -- flat paginated `v-data-table-server`; status `v-chip`; "View details" navigates to order detail
-- [ ] `src/features/orders/views/OrderDetailView.vue` -- order_number heading, status `v-chip` (PENDING=amber / CONFIRMED=green / CANCELLED=red), customer `v-card` with link to customer orders, items `v-table`, total_amount
-- [ ] `src/features/orders/dialogs/OrderFormDialog.vue` -- create: `v-select` product + quantity, POST to cart, preview cart total, POST checkout, display server `total_amount`; edit: direct PUT
-- [ ] `src/features/orders/dialogs/OrderStatusDialog.vue` -- `v-select` (PENDING / CONFIRMED / CANCELLED); `PATCH /orders/{id}/status`; ADMIN only
-- [ ] `src/features/orders/orders.routes.ts`
-- [ ] Tests: `service.ts` checkout sends no body, `addToCart`, form validation, status update, `total_amount` from server
+- [x] `src/features/orders/types.ts` -- `OrderRequest`, `OrderStatusUpdateRequest`, `OrderResponse`, `OrderItemResponse`, `OrderCustomerResponse`, `CartItemRequest`, `CartItemUpdateRequest`, `CartItemResponse`, `CartResponse`
+- [x] `src/features/orders/cart.service.ts` -- `getCart`, `addItem`, `updateItem`, `removeItem`, `clearCart`
+- [x] `src/features/orders/service.ts` -- `getOrders`, `getOrder`, `checkout` (POST with no body), `updateOrder`, `deleteOrder`, `updateStatus`
+- [x] `src/features/orders/composables/useCart.ts` -- current session's cart
+- [x] `src/features/orders/composables/useOrders.ts`
+- [x] `src/features/orders/composables/useOrderMutations.ts`
+- [x] `src/features/orders/views/OrdersView.vue` -- flat paginated `v-data-table-server`; status `v-chip`; "View details" navigates to order detail
+- [x] `src/features/orders/views/OrderDetailView.vue` -- order_number heading, status `v-chip` (PENDING=amber / CONFIRMED=green / CANCELLED=red), customer `v-card` with link to customer orders, items `v-table`, total_amount
+- [x] `src/features/orders/dialogs/OrderFormDialog.vue` -- create: `v-select` product + quantity, POST to cart, preview cart total, POST checkout, display server `total_amount`; edit: direct PUT
+- [x] `src/features/orders/dialogs/OrderStatusDialog.vue` -- `v-select` (PENDING / CONFIRMED / CANCELLED); `PATCH /orders/{id}/status`; ADMIN only
+- [x] `src/features/orders/orders.routes.ts`
+- [x] Tests: `service.ts` checkout sends no body, `addToCart`, form validation, status update, `total_amount` from server
 
 ## Order of work
 
@@ -715,7 +725,7 @@ Depends on `feature/products` and `feature/customers`.
 
 ### Authentication and session
 - JWT decode (no library): base64url -> JSON, claims, expiry check
-- `localStorage` for token; session restore at startup
+- `localStorage` or tab-scoped `sessionStorage` for the token; session restore at startup
 - Pinia `auth.ts` as single source of truth; `setActivePinia` for test isolation
 
 ### Server state
