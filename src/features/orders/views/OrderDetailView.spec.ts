@@ -66,6 +66,14 @@ describe('order detail', () => {
     await mount()
     await screen.findByText('Order not found')
   })
+  it('shows order details when the embedded customer and product are absent', async () => {
+    server.use(http.get('*/api/v1/orders/7', () => HttpResponse.json(envelope({ ...order, customer: null, product: null }))))
+    await mount()
+    await screen.findByRole('heading', { name: 'Order ORD-7' })
+    expect(screen.getByText('Customer unavailable')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'View orders' })).toBeNull()
+    expect(screen.getByText('Book')).toBeTruthy()
+  })
   it('retries server errors and offers status editing to admins', async () => {
     let calls = 0
     useAuthStore().setToken(token(['ADMIN']))
