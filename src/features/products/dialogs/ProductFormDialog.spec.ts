@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { createPinia, setActivePinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createVuetify } from 'vuetify'
@@ -11,7 +12,7 @@ import { useAuthStore } from '@/stores/auth'
 import ProductFormDialog from './ProductFormDialog.vue'
 
 const mocks = vi.hoisted(() => ({ categories: vi.fn(), product: vi.fn(), create: vi.fn(), update: vi.fn() }))
-vi.mock('@/features/categories/composables/useCategories', () => ({ useCategories: mocks.categories }))
+vi.mock('@/features/categories/composables/useAllCategories', () => ({ useAllCategories: mocks.categories }))
 vi.mock('../composables/useProducts', () => ({ useProduct: mocks.product }))
 vi.mock('../composables/useProductMutations', () => ({ useCreateProduct: mocks.create, useUpdateProduct: mocks.update }))
 const product = { id: 7, product_name: 'Coffee', unit_price: 10, description: 'Beans', active: true, category_id: 3, category_name: 'Food', images: [] }
@@ -42,14 +43,14 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks() })
 function show(edit = true) {
   return render(ProductFormDialog, {
     props: { modelValue: true, product: edit ? product : null },
-    global: { plugins: [pinia, createVuetify({ components, directives })] },
+    global: { plugins: [pinia, createVuetify({ components, directives }), [VueQueryPlugin, { queryClient: new QueryClient() }]] },
   })
 }
 
 describe('product form dialog', () => {
   it('loads categories and pre-fills the edit draft', async () => {
     show()
-    expect(mocks.categories.mock.calls[0]?.[0].value).toEqual({ page: 0, size: 1000 })
+    expect(mocks.categories).toHaveBeenCalled()
     expect((await screen.findByLabelText('Name') as HTMLInputElement).value).toBe('Coffee')
     expect((screen.getByLabelText('Price ($)') as HTMLInputElement).value).toBe('10')
     expect((screen.getByLabelText('Description') as HTMLTextAreaElement).value).toBe('Beans')
