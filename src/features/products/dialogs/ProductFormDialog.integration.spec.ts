@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { http, HttpResponse } from 'msw'
@@ -34,12 +35,14 @@ describe('product form with real query cache', () => {
     let release = (): void => { throw new Error('Initial request was not initialized') }
     const firstRequest = new Promise<void>((resolve) => { release = resolve })
     let reads = 0
+    let oldReturned = false
     server.use(
       http.get('*/api/v1/categories', () => HttpResponse.json(envelope({ content: [{ id: 3, category_name: 'Food' }], page: 0, size: 1000, totalElements: 1, totalPages: 1 }))),
       http.get('*/api/v1/products/7', async () => {
         reads++
         if (reads === 1) {
           await firstRequest
+          oldReturned = true
           return HttpResponse.json(envelope(product))
         }
         return HttpResponse.json(envelope({ ...product, product_name: 'Latest' }))
@@ -55,6 +58,10 @@ describe('product form with real query cache', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Reload' }))
       await waitFor(() => expect(reads).toBe(2), { timeout: 1000 })
       await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Latest'))
+      release()
+      await waitFor(() => expect(oldReturned).toBe(true))
+      await flushPromises()
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Latest')
     } finally {
       release()
     }
