@@ -40,8 +40,8 @@ export interface OrderResponse {
   id: number
   order_number: string
   status: OrderStatus
-  customer: OrderCustomerResponse
-  product: ProductResponse
+  customer: OrderCustomerResponse | null
+  product: ProductResponse | null
   quantity: number
   total_amount: number
   items: OrderItemResponse[]
