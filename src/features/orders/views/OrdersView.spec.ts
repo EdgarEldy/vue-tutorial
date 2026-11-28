@@ -87,4 +87,18 @@ describe('orders list', () => {
     await screen.findByText('No orders found')
     expect(screen.getByRole('button', { name: 'New Order' })).toBeTruthy()
   })
+  it.each([
+    [['ADMIN'], true],
+    [['CUSTOMER'], false],
+  ])('restricts row mutations for roles %j', async (roles, allowed) => {
+    useAuthStore().setToken(token(roles))
+    server.use(http.get('*/api/v1/orders', () => HttpResponse.json(envelope(page([order])))))
+    await mount()
+    await screen.findByRole('link', { name: 'ORD-7' })
+    await fireEvent.click(screen.getByRole('button', { name: 'Actions for ORD-7' }))
+    await screen.findByText('View details')
+    for (const action of ['Edit', 'Update status', 'Delete']) {
+      expect(Boolean(screen.queryByText(action))).toBe(allowed)
+    }
+  })
 })
