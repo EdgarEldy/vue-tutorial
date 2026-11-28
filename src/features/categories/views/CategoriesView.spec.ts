@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { components, createVuetify } from 'vuetify/dist/vuetify.js'
@@ -32,6 +32,7 @@ describe('CategoriesView', () => {
     sessionStorage.clear()
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
     vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { width: 1024, height: 768, offsetLeft: 0, offsetTop: 0 }))
+    server.use(http.get('*/api/v1/categories/12', () => HttpResponse.json({ data: category })))
   })
   afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
 
@@ -97,5 +98,46 @@ describe('CategoriesView', () => {
     await screen.findByText('Category has products')
     expect(view.getByRole('link', { name: 'Books' })).toBeTruthy()
     expect(deletes).toBe(1)
+  })
+
+  it('lets an admin open edit from the row menu', async () => {
+    server.use(
+      http.get('*/api/v1/categories', () => HttpResponse.json({ data: page([category]) })),
+      http.get('*/api/v1/categories/12', () => HttpResponse.json({ data: category })),
+    )
+    const view = await setup(['ADMIN'])
+    await view.findByText('Books')
+    await fireEvent.click(view.getByRole('button', { name: 'Actions for Books' }))
+    await fireEvent.click(await screen.findByText('Edit'))
+    await screen.findByText('Edit Category')
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Books')
+  })
+
+  it('returns to the preceding page after deleting the last row of a later page', async () => {
+    let deleted = false
+    const pages: number[] = []
+    server.use(
+      http.get('*/api/v1/categories', ({ request }) => {
+        const current = Number(new URL(request.url).searchParams.get('page'))
+        pages.push(current)
+        const row = current === 0 ? category : { ...category, id: 13, category_name: 'Music' }
+        return HttpResponse.json({ data: page(current === 1 && deleted ? [] : [row], current, deleted ? 10 : 11) })
+      }),
+      http.delete('*/api/v1/categories/13', () => {
+        deleted = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const view = await setup(['ADMIN'])
+    await view.findByText('Books')
+    await fireEvent.click(view.getByRole('button', { name: /next page/i }))
+    await view.findByText('Music')
+    await fireEvent.click(view.getByRole('button', { name: 'Actions for Music' }))
+    await fireEvent.click(await screen.findByText('Delete'))
+    await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(deleted).toBe(true))
+    await view.findByText('Books')
+    expect(pages).toContain(1)
+    await waitFor(() => expect(pages.at(-1)).toBe(0))
   })
 })
