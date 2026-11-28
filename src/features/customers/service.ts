@@ -32,7 +32,10 @@ export async function getById(id: number): Promise<CustomerResponse> {
  * @returns The unwrapped order page.
  */
 export async function getOrders(id: number, params: Omit<CustomerParams, 'search'>): Promise<PageResponse<CustomerOrderResponse>> {
-  const response = await api.get<ApiResponse<PageResponse<CustomerOrderResponse>>>(`/customers/${id}/orders`, { params })
+  const sort = params.sort?.trim()
+  const response = await api.get<ApiResponse<PageResponse<CustomerOrderResponse>>>(`/customers/${id}/orders`, {
+    params: { page: params.page, size: params.size, ...(sort ? { sort } : {}) },
+  })
   return response.data.data
 }
 
