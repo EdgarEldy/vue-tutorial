@@ -8,31 +8,31 @@ import type { CartItemRequest, CartItemUpdateRequest, OrderRequest, OrderStatusU
 export interface OrderUpdateVariables {
   id: number
   request: OrderRequest
-  token: string
+  sessionId: string
 }
 
 /** Identifies the order and requested status. */
 export interface OrderStatusVariables {
   id: number
   request: OrderStatusUpdateRequest
-  token: string
+  sessionId: string
 }
 
 /** Identifies a cart line and its new quantity. */
 export interface CartUpdateVariables {
   id: number
   request: CartItemUpdateRequest
-  token: string
+  sessionId: string
 }
 
 /**
  * Prevents an operation queued under one session from using replacement credentials.
- * @param expected - Token captured synchronously by the user action.
+ * @param expected - Session identifier captured synchronously by the user action.
  * @returns Nothing; throws before dispatch when the session changed.
  */
 function requireSession(expected: string): void {
   const auth = useAuthStore()
-  if (!auth.isAuthenticated || auth.token !== expected) throw new Error('Session changed before request')
+  if (!auth.isAuthenticated || auth.claims?.jti !== expected) throw new Error('Session changed before request')
 }
 
 /**
@@ -61,8 +61,8 @@ export function useCheckout() {
   const refresh = useRefresh()
   return useMutation({
     mutationKey: ['orders'],
-    mutationFn: (token: string) => {
-      requireSession(token)
+    mutationFn: (sessionId: string) => {
+      requireSession(sessionId)
       return service.checkout()
     },
     onMutate: () => auth.claims?.jti ?? null,
@@ -79,8 +79,8 @@ export function useUpdateOrder() {
   const refresh = useRefresh()
   return useMutation({
     mutationKey: ['orders'],
-    mutationFn: ({ id, request, token }: OrderUpdateVariables) => {
-      requireSession(token)
+    mutationFn: ({ id, request, sessionId }: OrderUpdateVariables) => {
+      requireSession(sessionId)
       return service.updateOrder(id, request)
     },
     onMutate: () => auth.claims?.jti ?? null,
@@ -97,8 +97,8 @@ export function useUpdateOrderStatus() {
   const refresh = useRefresh()
   return useMutation({
     mutationKey: ['orders'],
-    mutationFn: ({ id, request, token }: OrderStatusVariables) => {
-      requireSession(token)
+    mutationFn: ({ id, request, sessionId }: OrderStatusVariables) => {
+      requireSession(sessionId)
       return service.updateStatus(id, request)
     },
     onMutate: () => auth.claims?.jti ?? null,
@@ -115,8 +115,8 @@ export function useDeleteOrder() {
   const refresh = useRefresh()
   return useMutation({
     mutationKey: ['orders'],
-    mutationFn: ({ id, token }: { id: number; token: string }) => {
-      requireSession(token)
+    mutationFn: ({ id, sessionId }: { id: number; sessionId: string }) => {
+      requireSession(sessionId)
       return service.deleteOrder(id)
     },
     onMutate: () => auth.claims?.jti ?? null,
@@ -146,32 +146,32 @@ export function useCartMutations() {
   }
   const add = useMutation({
     ...options,
-    mutationFn: ({ request, token }: { request: CartItemRequest; token: string }) => {
-      requireSession(token)
+    mutationFn: ({ request, sessionId }: { request: CartItemRequest; sessionId: string }) => {
+      requireSession(sessionId)
       return cartService.addItem(request)
     },
     onSuccess: (_cart, _request, session) => refresh(session ?? null),
   })
   const update = useMutation({
     ...options,
-    mutationFn: ({ id, request, token }: CartUpdateVariables) => {
-      requireSession(token)
+    mutationFn: ({ id, request, sessionId }: CartUpdateVariables) => {
+      requireSession(sessionId)
       return cartService.updateItem(id, request)
     },
     onSuccess: (_cart, _request, session) => refresh(session ?? null),
   })
   const remove = useMutation({
     ...options,
-    mutationFn: ({ id, token }: { id: number; token: string }) => {
-      requireSession(token)
+    mutationFn: ({ id, sessionId }: { id: number; sessionId: string }) => {
+      requireSession(sessionId)
       return cartService.removeItem(id)
     },
     onSuccess: (_cart, _id, session) => refresh(session ?? null),
   })
   const clear = useMutation({
     ...options,
-    mutationFn: (token: string) => {
-      requireSession(token)
+    mutationFn: (sessionId: string) => {
+      requireSession(sessionId)
       return cartService.clearCart()
     },
     onSuccess: (_cart, _variables, session) => refresh(session ?? null),
