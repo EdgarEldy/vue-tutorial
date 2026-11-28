@@ -87,6 +87,12 @@ describe('products list', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /new product/i })).toBeNull())
   })
 
+  it('does not expose administration controls to an authenticated non-admin', async () => {
+    await show(['CUSTOMER'])
+    expect(screen.queryByRole('button', { name: /new product/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /actions for coffee/i })).toBeNull()
+  })
+
   it('debounces name filters and resets pagination when filters change', async () => {
     await show()
     const params = mocks.products.mock.calls[0]?.[0]
