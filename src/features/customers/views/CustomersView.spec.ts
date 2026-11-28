@@ -7,6 +7,7 @@ import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import { useAuthStore } from '@/stores/auth'
+import { AppError } from '@/types/api'
 import CustomersView from './CustomersView.vue'
 
 const mocks = vi.hoisted(() => ({ customers: vi.fn(), deletion: vi.fn() }))
@@ -14,7 +15,7 @@ vi.mock('../composables/useCustomers', () => ({ useCustomers: mocks.customers })
 vi.mock('../composables/useCustomerMutations', () => ({ useDeleteCustomer: mocks.deletion }))
 
 const customer = { id: 7, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.test', telephone: '+123456789', address: 'London', products: [], total: 25 }
-const token = (roles: string[]) => `x.${btoa(JSON.stringify({ sub: 'user', jti: '1', roles, permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
+const token = (roles: string[], jti = '1') => `x.${btoa(JSON.stringify({ sub: 'user', jti, roles, permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
 let pinia: ReturnType<typeof createPinia>
 let data: ReturnType<typeof ref<{ content: typeof customer[]; totalElements: number }>>
 let pending: ReturnType<typeof ref<boolean>>
@@ -105,5 +106,64 @@ describe('customers list', () => {
     expect(params.value.search).toBe('')
     await vi.advanceTimersByTimeAsync(1)
     expect(params.value.search).toBe('Ada')
+  })
+
+  it('clears the search and cancels an outstanding debounce when the session changes', async () => {
+    await show()
+    const params = mocks.customers.mock.calls[0]?.[0]
+    await fireEvent.update(screen.getByLabelText('Search customers by name'), 'Old search')
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    expect(params.value.search).toBe('Old search')
+    await fireEvent.click(screen.getByRole('button', { name: /next page/i }))
+    await waitFor(() => expect(params.value.page).toBe(1))
+    vi.useFakeTimers()
+    await fireEvent.update(screen.getByLabelText('Search customers by name'), 'Private pending search')
+    await vi.advanceTimersByTimeAsync(150)
+    useAuthStore().setToken(token(['CUSTOMER'], 'new-session'))
+    await vi.advanceTimersByTimeAsync(400)
+    expect((screen.getByLabelText('Search customers by name') as HTMLInputElement).value).toBe('')
+    expect(params.value).toMatchObject({ page: 0, size: 10, search: '' })
+  })
+
+  it('keeps a conflicting deletion open and reloads the customer before retry', async () => {
+    remove.mockRejectedValueOnce(new AppError('CONFLICT', 409, 'Customer changed')).mockResolvedValueOnce(undefined)
+    refetch.mockResolvedValue({ isSuccess: true, data: { content: [{ ...customer, first_name: 'Updated' }], totalElements: 1 } })
+    await show(['ADMIN'])
+    await fireEvent.click(screen.getByRole('button', { name: /actions for ada/i }))
+    await fireEvent.click(await screen.findByText('Delete'))
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Customer changed')).toBeTruthy()
+    expect(refetch).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(refetch).toHaveBeenCalledOnce())
+    expect(await screen.findByText('Delete Updated Lovelace?')).toBeTruthy()
+    expect(screen.queryByText('Customer changed')).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(2))
+    expect(remove).toHaveBeenLastCalledWith(7)
+  })
+
+  it('closes the deletion dialog if reload shows the customer disappeared', async () => {
+    remove.mockRejectedValue(new AppError('CONFLICT', 409, 'Customer changed'))
+    refetch.mockResolvedValue({ isSuccess: true, data: { content: [], totalElements: 0 } })
+    await show(['ADMIN'])
+    await fireEvent.click(screen.getByRole('button', { name: /actions for ada/i }))
+    await fireEvent.click(await screen.findByText('Delete'))
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await fireEvent.click(await screen.findByRole('button', { name: 'Reload' }))
+    expect(await screen.findByText('This customer is no longer on the current page.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull()
+  })
+
+  it('keeps a conflicting deletion open if reload fails', async () => {
+    remove.mockRejectedValue(new AppError('CONFLICT', 409, 'Customer changed'))
+    refetch.mockResolvedValue({ isSuccess: false, data: undefined })
+    await show(['ADMIN'])
+    await fireEvent.click(screen.getByRole('button', { name: /actions for ada/i }))
+    await fireEvent.click(await screen.findByText('Delete'))
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await fireEvent.click(await screen.findByRole('button', { name: 'Reload' }))
+    expect(await screen.findByText('Unable to reload customers. Please try again.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
   })
 })
