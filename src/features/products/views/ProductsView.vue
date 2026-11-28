@@ -8,7 +8,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
-import { useCategories } from '@/features/categories/composables/useCategories'
+import { useAllCategories } from '@/features/categories/composables/useAllCategories'
 import ProductFormDialog from '../dialogs/ProductFormDialog.vue'
 import { useProducts } from '../composables/useProducts'
 import { useDeleteProduct } from '../composables/useProductMutations'
@@ -27,7 +27,10 @@ let timer: ReturnType<typeof setTimeout> | undefined
 watch(name, (value) => {
   clearTimeout(timer)
   page.value = 1
-  timer = setTimeout(() => { debouncedName.value = value.trim() }, 300)
+  timer = setTimeout(() => {
+    page.value = 1
+    debouncedName.value = value.trim()
+  }, 300)
 })
 watch([category, minPrice, maxPrice], () => { page.value = 1 })
 onBeforeUnmount(() => clearTimeout(timer))
@@ -40,8 +43,16 @@ const params = computed(() => ({
   minPrice: minPrice.value ? Number(minPrice.value) : null,
   maxPrice: maxPrice.value ? Number(maxPrice.value) : null,
 }))
-const categoryParams = ref({ page: 0, size: 1000 })
-const categories = useCategories(categoryParams)
+/**
+ * Checks an optional price filter without treating zero as an empty value.
+ * @param value - The field's raw value.
+ * @returns Whether the entered value cannot be applied.
+ */
+function invalidPrice(value: string): boolean {
+  return value !== '' && (!Number.isFinite(Number(value)) || Number(value) <= 0)
+}
+const invalidFilters = computed(() => invalidPrice(minPrice.value) || invalidPrice(maxPrice.value))
+const categories = useAllCategories()
 const { data, isPending, isFetching, isPlaceholderData, isError, refetch } = useProducts(params)
 const deletion = useDeleteProduct()
 const selected = ref<ProductResponse | null>(null)
@@ -134,11 +145,12 @@ function onNotFound(): void {
           <v-select v-model="category" label="Category" variant="outlined" density="compact" clearable hide-details :items="categories.data.value?.content ?? []" item-title="category_name" item-value="id" :loading="categories.isFetching.value" />
           <v-alert v-if="categories.isError.value" type="error" density="compact">Unable to load categories. <v-btn variant="text" @click="categories.refetch()">Retry</v-btn></v-alert>
         </v-col>
-        <v-col cols="6" md="3"><v-text-field v-model="minPrice" type="number" min="0" label="Min price" variant="outlined" density="compact" hide-details /></v-col>
-        <v-col cols="6" md="3"><v-text-field v-model="maxPrice" type="number" min="0" label="Max price" variant="outlined" density="compact" hide-details /></v-col>
+        <v-col cols="6" md="3"><v-text-field v-model="minPrice" type="number" min="0" label="Min price" variant="outlined" density="compact" :error-messages="invalidPrice(minPrice) ? 'Price must be greater than zero' : []" /></v-col>
+        <v-col cols="6" md="3"><v-text-field v-model="maxPrice" type="number" min="0" label="Max price" variant="outlined" density="compact" :error-messages="invalidPrice(maxPrice) ? 'Price must be greater than zero' : []" /></v-col>
       </v-row>
     </v-card>
-    <LoadingSpinner v-if="isPending" label="Loading products" />
+    <v-alert v-if="invalidFilters" type="warning" variant="tonal">Enter prices greater than zero to apply the filters.</v-alert>
+    <LoadingSpinner v-else-if="isPending" label="Loading products" />
     <ErrorBanner v-else-if="isError" message="Unable to load products." @retry="refetch()" />
     <EmptyState v-else-if="!isFetching && !data?.totalElements" title="No products found" description="There are no products to display." />
     <v-data-table-server v-else v-model:page="page" v-model:items-per-page="size" :headers="headers" :items="isPlaceholderData ? [] : data?.content ?? []" :items-length="data?.totalElements ?? 0" :loading="isFetching" :items-per-page-options="[10, 25, 50, 100]" class="rounded-lg">
