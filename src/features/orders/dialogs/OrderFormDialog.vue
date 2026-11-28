@@ -92,7 +92,8 @@ async function submit(): Promise<void> {
   if (pending.value || !props.modelValue || !auth.isAuthenticated || !isAdmin.value || saved.value) return
   const opening = generation
   const token = auth.token
-  if (!token) return
+  const sessionId = auth.claims?.jti
+  if (!token || !sessionId) return
   busy.value = true
   message.value = ''
   fieldErrors.value = {}
@@ -107,10 +108,10 @@ async function submit(): Promise<void> {
     if (props.order) {
       const request = schema.safeParse({ customer_id: values.customer_id, product_id: product.data, quantity: quantity.data })
       if (!request.success) return
-      const resultOrder = await update.mutateAsync({ id: props.order.id, request: request.data, token })
+      const resultOrder = await update.mutateAsync({ id: props.order.id, request: request.data, sessionId })
       if (opening === generation && token === auth.token) saved.value = resultOrder
     } else {
-      await cartOps.add.mutateAsync({ request: { product_id: product.data, quantity: quantity.data }, token })
+      await cartOps.add.mutateAsync({ request: { product_id: product.data, quantity: quantity.data }, sessionId })
     }
   } catch (error) {
     if (opening === generation && token === auth.token) showError(error)
@@ -128,12 +129,13 @@ async function placeOrder(): Promise<void> {
       saved.value || cart.isFetching.value || cart.isError.value || !cart.data.value?.items.length) return
   const opening = generation
   const token = auth.token
-  if (!token) return
+  const sessionId = auth.claims?.jti
+  if (!token || !sessionId) return
   busy.value = true
   message.value = ''
   errorKind.value = null
   try {
-    const result = await checkout.mutateAsync(token)
+    const result = await checkout.mutateAsync(sessionId)
     if (opening === generation && token === auth.token) saved.value = result
   } catch (error) {
     if (opening === generation && token === auth.token) showError(error)
@@ -151,12 +153,13 @@ async function removeCartItem(id: number | null): Promise<void> {
   if (pending.value || !props.modelValue || props.order || !auth.isAuthenticated || !isAdmin.value || saved.value) return
   const opening = generation
   const token = auth.token
-  if (!token) return
+  const sessionId = auth.claims?.jti
+  if (!token || !sessionId) return
   busy.value = true
   message.value = ''
   try {
-    if (id === null) await cartOps.clear.mutateAsync(token)
-    else await cartOps.remove.mutateAsync({ id, token })
+    if (id === null) await cartOps.clear.mutateAsync(sessionId)
+    else await cartOps.remove.mutateAsync({ id, sessionId })
   } catch (error) {
     if (opening === generation && token === auth.token) showError(error)
   } finally {
