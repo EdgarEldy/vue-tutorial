@@ -10,12 +10,16 @@ const router = useRouter()
 const verificationStatus = ref<'idle' | 'valid' | 'unauthenticated' | 'unavailable'>('idle')
 const { visible: snackbarVisible, message: snackbarMessage, color: snackbarColor } = useSnackbar()
 
-// Customer payloads must not remain in the cache after a session is replaced.
+// Authenticated payloads must not remain in the cache after a session is replaced.
 watch(() => authStore.claims?.jti, (current, previous) => {
   if (!previous || current === previous) return
-  queryClient.removeQueries({ queryKey: ['customers', previous] })
+  for (const resource of ['customers', 'orders', 'cart']) {
+    queryClient.removeQueries({ queryKey: [resource, previous] })
+  }
   const cache = queryClient.getMutationCache()
-  for (const mutation of cache.findAll({ mutationKey: ['customers'] })) cache.remove(mutation)
+  for (const resource of ['customers', 'orders', 'cart']) {
+    for (const mutation of cache.findAll({ mutationKey: [resource] })) cache.remove(mutation)
+  }
 }, { flush: 'sync' })
 
 /**
