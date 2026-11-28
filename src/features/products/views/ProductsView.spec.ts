@@ -113,6 +113,25 @@ describe('products list', () => {
     expect(params.value).toMatchObject({ minPrice: 2, maxPrice: 30, categoryId: null })
   })
 
+  it.fails('resets the page again when the debounced name is applied after navigation', async () => {
+    await show()
+    const params = mocks.products.mock.calls[0]?.[0]
+    vi.useFakeTimers()
+    await fireEvent.update(screen.getByLabelText('Search products'), 'tea')
+    await fireEvent.click(screen.getByRole('button', { name: /next page/i }))
+    expect(params.value.page).toBe(1)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(params.value).toMatchObject({ page: 0, productName: 'tea' })
+  })
+
+  it.fails.each(['Min price', 'Max price'])('reports %s zero as invalid instead of showing an unfiltered result', async (label) => {
+    await show()
+    const input = screen.getByLabelText(label)
+    await fireEvent.update(input, '0')
+    await waitFor(() => expect(input.getAttribute('aria-invalid')).toBe('true'))
+    expect(screen.queryByRole('link', { name: 'Coffee' })).toBeNull()
+  })
+
   it('confirms deletion before calling the mutation', async () => {
     await show(['ADMIN'])
     await fireEvent.click(screen.getByRole('button', { name: /actions for coffee/i }))
@@ -127,7 +146,9 @@ describe('products list', () => {
     const params = mocks.products.mock.calls[0]?.[0]
     await fireEvent.click(screen.getByRole('button', { name: /next page/i }))
     await waitFor(() => expect(params.value.page).toBe(1))
-    await fireEvent.mouseDown(screen.getByLabelText('Category').closest('.v-field')!)
+    const field = screen.getByLabelText('Category').closest('.v-field')
+    if (!field) throw new Error('Category field was not rendered')
+    await fireEvent.mouseDown(field)
     await fireEvent.click(await screen.findByText('Food', { selector: '.v-list-item-title' }))
     await waitFor(() => expect(params.value).toMatchObject({ page: 0, categoryId: 3 }))
     await fireEvent.click(screen.getByRole('button', { name: /next page/i }))
