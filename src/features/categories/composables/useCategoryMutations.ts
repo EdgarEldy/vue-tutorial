@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient, type UseMutationReturnType } from '@tanstack/vue-query'
 import * as categoriesService from '../service'
-import type { CategoryRequest } from '../types'
+import type { CategoryRequest, CategoryResponse } from '../types'
 
 /** Identifies the category and its replacement request. */
 export interface CategoryUpdateVariables {
@@ -12,7 +12,7 @@ export interface CategoryUpdateVariables {
  * Creates a category and refreshes public category pages and details.
  * @returns A mutation accepting the category request.
  */
-export function useCreateCategory() {
+export function useCreateCategory(): UseMutationReturnType<CategoryResponse, Error, CategoryRequest, unknown> {
   const client = useQueryClient()
   return useMutation({
     mutationFn: categoriesService.create,
@@ -25,7 +25,7 @@ export function useCreateCategory() {
  * Updates a category and invalidates public category and product data.
  * @returns A mutation accepting an identifier and replacement request.
  */
-export function useUpdateCategory() {
+export function useUpdateCategory(): UseMutationReturnType<CategoryResponse, Error, CategoryUpdateVariables, unknown> {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ id, request }: CategoryUpdateVariables) => categoriesService.update(id, request),
@@ -42,7 +42,7 @@ export function useUpdateCategory() {
  * Deletes a category only after the server accepts the operation.
  * @returns A mutation accepting a category identifier.
  */
-export function useDeleteCategory() {
+export function useDeleteCategory(): UseMutationReturnType<void, Error, number, unknown> {
   const client = useQueryClient()
   return useMutation({
     mutationFn: categoriesService.delete,
