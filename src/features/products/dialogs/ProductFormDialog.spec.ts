@@ -75,7 +75,9 @@ describe('product form dialog', () => {
     await screen.findByText('Category is required')
     expect(create).not.toHaveBeenCalled()
     await waitFor(() => expect((screen.getByLabelText('Category') as HTMLInputElement).disabled).toBe(false))
-    await fireEvent.mouseDown(screen.getByLabelText('Category').closest('.v-field')!)
+    const field = screen.getByLabelText('Category').closest('.v-field')
+    if (!field) throw new Error('Category field was not rendered')
+    await fireEvent.mouseDown(field)
     await fireEvent.click(await screen.findByText('Food'))
     await fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(create).toHaveBeenCalledWith({
@@ -94,6 +96,19 @@ describe('product form dialog', () => {
       product_name: 'Tea', category_id: 3, unit_price: 15.5, description: 'Beans',
     } }))
     expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it.each([
+    { label: 'empty', description: '' },
+    { label: 'long', description: 'x'.repeat(5000) },
+  ])('accepts a $label description without inventing validation rules', async ({ description }) => {
+    update.mockResolvedValue(product)
+    show()
+    await fireEvent.update(await screen.findByLabelText('Description'), description)
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith({
+      id: 7, request: { product_name: 'Coffee', category_id: 3, unit_price: 10, description },
+    }))
   })
 
   it('keeps a conflicting draft open and reloads the latest product', async () => {
@@ -135,7 +150,7 @@ describe('product form dialog', () => {
   })
 
   it('prevents a second submit and disables closing while saving', async () => {
-    let resolve!: (value: typeof product) => void
+    let resolve = (_value: typeof product): void => { throw new Error('Promise was not initialized') }
     update.mockReturnValue(new Promise((done) => { resolve = done }))
     show()
     await fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
@@ -166,7 +181,7 @@ describe('product form dialog', () => {
   })
 
   it('does not close a newer draft when an earlier submission resolves', async () => {
-    let resolve!: (value: typeof product) => void
+    let resolve = (_value: typeof product): void => { throw new Error('Promise was not initialized') }
     update.mockReturnValue(new Promise((done) => { resolve = done }))
     const view = show()
     await fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
