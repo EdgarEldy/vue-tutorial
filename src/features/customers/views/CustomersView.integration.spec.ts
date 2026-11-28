@@ -63,4 +63,41 @@ describe('customer list API integration', () => {
     await waitFor(() => expect(calls.some((call) => call.page === '0' && call.search === 'Ada')).toBe(true))
     expect(calls.some((call) => call.search === '  Ada  ')).toBe(false)
   })
+
+  it('does not send an old or pending search with a replacement session', async () => {
+    const newToken = `x.${btoa(JSON.stringify({ sub: 'other', jti: '2', roles: ['CUSTOMER'], permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
+    const calls: { page: string | null; search: string | null; authorization: string | null }[] = []
+    server.use(http.get('*/api/v1/customers', ({ request }) => {
+      const url = new URL(request.url)
+      calls.push({ page: url.searchParams.get('page'), search: url.searchParams.get('search'), authorization: request.headers.get('authorization') })
+      return HttpResponse.json({ success: true, message: 'OK', timestamp: '2026-01-01T00:00:00Z', data: {
+        content: [customer], page: Number(url.searchParams.get('page')), size: 10, totalElements: 11, totalPages: 2,
+      } })
+    }))
+    const router = createRouter({ history: createMemoryHistory(), routes: [
+      { path: '/customers', name: 'customers', component: CustomersView },
+      { path: '/customers/:id', name: 'customer-detail', component: CustomersView },
+      { path: '/customers/:id/orders', name: 'customer-orders', component: CustomersView },
+    ] })
+    await router.push('/customers')
+    await router.isReady()
+    render(CustomersView, { global: {
+      plugins: [pinia, createVuetify({ components, directives }), router, [VueQueryPlugin, { queryClient: client }]],
+      stubs: { CustomerFormDialog: true },
+    } })
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    await fireEvent.update(screen.getByLabelText('Search customers by name'), 'Old search')
+    await waitFor(() => expect(calls.some((call) => call.search === 'Old search')).toBe(true))
+    await fireEvent.click(screen.getByRole('button', { name: /next page/i }))
+    await waitFor(() => expect(calls.some((call) => call.page === '1')).toBe(true))
+    await fireEvent.update(screen.getByLabelText('Search customers by name'), 'Private pending search')
+    useAuthStore().setToken(newToken)
+    await waitFor(() => expect(calls.some((call) => call.authorization === `Bearer ${newToken}`)).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect((screen.getByLabelText('Search customers by name') as HTMLInputElement).value).toBe('')
+    expect(calls.filter((call) => call.authorization === `Bearer ${newToken}`)).toEqual([
+      { page: '0', search: null, authorization: `Bearer ${newToken}` },
+    ])
+    expect(calls.some((call) => call.search === 'Private pending search')).toBe(false)
+  })
 })
