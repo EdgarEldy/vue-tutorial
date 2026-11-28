@@ -3,10 +3,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { api } from '@/plugins/axios'
 import { useAuthStore } from './auth'
 
-function createToken(exp = Math.floor(Date.now() / 1000) + 3600): string {
+function createToken(exp = Math.floor(Date.now() / 1000) + 3600, jti = 'session'): string {
   const payload = {
     sub: 'alex',
-    jti: 'session',
+    jti,
     roles: ['ADMIN'],
     permissions: ['PRODUCT:READ'],
     exp,
@@ -42,6 +42,22 @@ describe('auth store', () => {
     expect(store.claims?.sub).toBe('alex')
     expect(store.isAuthenticated).toBe(true)
     expect(window.localStorage.getItem('vue-tutorial-token')).toBe(token)
+  })
+
+  it('rejects a blank session identifier on login and restoration', () => {
+    const invalid = createToken(undefined, '')
+    const store = useAuthStore()
+    expect(store.setToken(invalid)).toBe(false)
+    expect(store.isAuthenticated).toBe(false)
+
+    window.sessionStorage.clear()
+    window.localStorage.setItem('vue-tutorial-token', invalid)
+    setActivePinia(createPinia())
+    const restored = useAuthStore()
+    restored.restoreSession()
+    expect(restored.isAuthenticated).toBe(false)
+    expect(restored.token).toBeNull()
+    expect(window.localStorage.getItem('vue-tutorial-token')).toBeNull()
   })
 
   it('clears session state and localStorage when clearing the token', () => {
