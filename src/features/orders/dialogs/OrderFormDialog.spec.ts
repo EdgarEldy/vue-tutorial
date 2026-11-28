@@ -18,7 +18,7 @@ const emptyCart = { id: 1, items: [], total: 0 }
 const fullCart = { id: 1, items: [{ id: 9, product_id: 3, product_name: 'Book', unit_price: 10, quantity: 2, subtotal: 20 }], total: 20 }
 const page = (item: unknown) => ({ content: [item], page: 0, size: 1000, totalElements: 1, totalPages: 1 })
 const envelope = (data: unknown) => ({ success: true, message: 'OK', data, timestamp: '2026-01-01T00:00:00Z' })
-const token = (roles: string[]) => `x.${btoa(JSON.stringify({ sub: 'user', jti: 'one', roles, permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
+const token = (roles: string[], jti = 'one') => `x.${btoa(JSON.stringify({ sub: 'user', jti, roles, permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
 const server = setupServer()
 let client: QueryClient
 let pinia: ReturnType<typeof createPinia>
@@ -121,5 +121,33 @@ describe('order form API flow', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await screen.findByText(text)
     expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('shows pending state and ignores a late result after the session changes', async () => {
+    let release!: () => void
+    let dispatched = false
+    let returned = false
+    const pending = new Promise<void>((done) => { release = done })
+    server.use(http.put('*/api/v1/orders/7', async () => {
+      dispatched = true
+      await pending
+      returned = true
+      return HttpResponse.json(envelope(order))
+    }))
+    try {
+      mount(order)
+      await waitFor(() => expect((screen.getByLabelText('Product') as HTMLInputElement).disabled).toBe(false))
+      await waitFor(() => expect((screen.getByLabelText('Customer') as HTMLInputElement).disabled).toBe(false))
+      const save = screen.getByRole('button', { name: 'Save changes' })
+      await fireEvent.click(save)
+      await waitFor(() => expect(dispatched).toBe(true))
+      expect(save.classList.contains('v-btn--loading')).toBe(true)
+      useAuthStore().setToken(token(['ADMIN'], 'two'))
+      release()
+      await waitFor(() => expect(returned).toBe(true))
+      await waitFor(() => expect(client.getMutationCache().getAll().some((mutation) => mutation.state.status === 'success')).toBe(true))
+      await waitFor(() => expect((screen.getByLabelText('Quantity') as HTMLInputElement).value).toBe('2'))
+      expect(screen.queryByText('Order ORD-7 saved. Total: $37.00')).toBeNull()
+    } finally { release() }
   })
 })
