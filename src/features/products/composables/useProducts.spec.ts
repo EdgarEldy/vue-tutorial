@@ -29,7 +29,7 @@ function mountHook<T>(hook: () => T): T {
 
 describe('product queries', () => {
   it('exposes loading and resolved data, and refetches the same filters', async () => {
-    let resolve = (_value: typeof page): void => { throw new Error('Promise was not initialized') }
+    let resolve: (value: typeof page) => void = () => { throw new Error('Promise was not initialized') }
     vi.mocked(service.getAll).mockReturnValueOnce(new Promise((done) => { resolve = done })).mockResolvedValue(page)
     const params = ref({ page: 0, size: 10, productName: 'Coffee', categoryId: 3, minPrice: 1, maxPrice: 20 })
     const query = mountHook(() => useProducts(params))
