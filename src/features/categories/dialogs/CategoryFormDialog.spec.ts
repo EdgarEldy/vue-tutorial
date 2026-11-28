@@ -58,6 +58,7 @@ describe('CategoryFormDialog', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(body).toEqual({ category_name: 'Books' }))
     expect(screen.getByRole('button', { name: 'Create' }).classList.contains('v-btn--loading')).toBe(true)
+    expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true)
     expect(view.emitted('update:modelValue')).toBeUndefined()
     release?.()
     await waitFor(() => expect(view.emitted('update:modelValue')).toContainEqual([false]))
@@ -92,6 +93,58 @@ describe('CategoryFormDialog', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await screen.findByText('Name already used')
     expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('disables the draft during conflict reload and restores the latest name', async () => {
+    let gets = 0
+    let release: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    server.use(
+      http.get('*/api/v1/categories/12', async () => {
+        gets++
+        if (gets > 1) {
+          await pending
+          return HttpResponse.json({ data: { ...category, category_name: 'Updated books' } })
+        }
+        return HttpResponse.json({ data: category })
+      }),
+      http.put('*/api/v1/categories/12', () => HttpResponse.json({ detail: 'Changed elsewhere' }, { status: 409 })),
+    )
+    await setup(category)
+    await waitFor(() => expect(gets).toBe(1))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText('Changed elsewhere')
+    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(gets).toBe(2))
+    expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true)
+    release?.()
+    await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Updated books'))
+    expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(false)
+  })
+
+  it('closes and notifies the parent when an edited category is missing', async () => {
+    server.use(http.put('*/api/v1/categories/12', () => HttpResponse.json({ detail: 'Missing' }, { status: 404 })))
+    const view = await setup(category)
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(view.emitted('not-found')).toHaveLength(1))
+    expect(view.emitted('update:modelValue')).toContainEqual([false])
+  })
+
+  it('closes and notifies the parent when a conflict reload returns 404', async () => {
+    let gets = 0
+    server.use(
+      http.get('*/api/v1/categories/12', () => ++gets === 1
+        ? HttpResponse.json({ data: category })
+        : HttpResponse.json({ detail: 'Missing' }, { status: 404 })),
+      http.put('*/api/v1/categories/12', () => HttpResponse.json({ detail: 'Changed elsewhere' }, { status: 409 })),
+    )
+    const view = await setup(category)
+    await waitFor(() => expect(gets).toBe(1))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText('Changed elsewhere')
+    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(view.emitted('not-found')).toHaveLength(1))
+    expect(view.emitted('update:modelValue')).toContainEqual([false])
   })
 
   it('does not expose the submit action to a non-admin', async () => {
