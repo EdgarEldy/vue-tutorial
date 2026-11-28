@@ -1,0 +1,101 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { components, createVuetify } from 'vuetify/dist/vuetify.js'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { router } from '@/router'
+import { useAuthStore } from '@/stores/auth'
+import CategoriesView from './CategoriesView.vue'
+
+const server = setupServer()
+const category = { id: 12, category_name: 'Books', created_at: '2026-01-01', updated_at: '', products: [] }
+const page = (content: typeof category[], current = 0, total = content.length) => ({ content, page: current, size: 10, totalElements: total, totalPages: Math.ceil(total / 10) })
+const token = (roles: string[]) => `header.${btoa(JSON.stringify({ sub: 'alex', jti: 'category-view', roles, permissions: ['CATEGORY:READ'], exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`
+async function setup(roles: string[] | null = null) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  if (roles) useAuthStore().setToken(token(roles))
+  await router.push('/categories')
+  return render(CategoriesView, { global: { plugins: [pinia, router,
+    [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }) }],
+    createVuetify({ components }),
+  ] } })
+}
+
+describe('CategoriesView', () => {
+  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  afterAll(() => server.close())
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { width: 1024, height: 768, offsetLeft: 0, offsetTop: 0 }))
+  })
+  afterEach(() => { cleanup(); server.resetHandlers(); vi.unstubAllGlobals() })
+
+  it('displays loading and then the empty state to anonymous visitors', async () => {
+    let release: (() => void) | undefined
+    const pending = new Promise<void>(resolve => { release = resolve })
+    server.use(http.get('*/api/v1/categories', async () => { await pending; return HttpResponse.json({ data: page([]) }) }))
+    const view = await setup()
+    expect(view.getByRole('status').textContent).toContain('Loading categories')
+    release?.()
+    await view.findByText('No categories found')
+    expect(view.queryByRole('button', { name: 'New Category' })).toBeNull()
+  })
+
+  it('shows an error and recovers via retry', async () => {
+    let calls = 0
+    server.use(http.get('*/api/v1/categories', () => ++calls === 1
+      ? HttpResponse.json({}, { status: 500 })
+      : HttpResponse.json({ data: page([category]) })))
+    const view = await setup()
+    await view.findByText('Unable to load categories.')
+    await fireEvent.click(view.getByRole('button', { name: 'Retry' }))
+    await view.findByText('Books')
+    expect(calls).toBe(2)
+    expect(view.getByRole('link', { name: 'Books' }).getAttribute('href')).toBe('/categories/12')
+  })
+
+  it('hides administrative actions for a non-admin even with read permission', async () => {
+    server.use(http.get('*/api/v1/categories', () => HttpResponse.json({ data: page([category]) })))
+    const view = await setup(['CUSTOMER'])
+    await view.findByText('Books')
+    expect(view.queryByRole('button', { name: 'New Category' })).toBeNull()
+    expect(view.queryByRole('button', { name: 'Actions for Books' })).toBeNull()
+  })
+
+  it('requests the next zero-based server page and replaces the displayed row', async () => {
+    const pages: string[] = []
+    server.use(http.get('*/api/v1/categories', ({ request }) => {
+      const current = Number(new URL(request.url).searchParams.get('page'))
+      pages.push(String(current))
+      return HttpResponse.json({ data: page([current === 0 ? category : { ...category, id: 13, category_name: 'Music' }], current, 21) })
+    }))
+    const view = await setup()
+    await view.findByText('Books')
+    await fireEvent.click(view.getByRole('button', { name: /next page/i }))
+    await view.findByText('Music')
+    expect(view.queryByText('Books')).toBeNull()
+    expect(pages).toEqual(['0', '1'])
+  })
+
+  it('keeps the row and shows the backend 422 message inline after delete', async () => {
+    let deletes = 0
+    server.use(
+      http.get('*/api/v1/categories', () => HttpResponse.json({ data: page([category]) })),
+      http.delete('*/api/v1/categories/12', () => { deletes++; return HttpResponse.json({ detail: 'Category has products' }, { status: 422 }) }),
+    )
+    const view = await setup(['ADMIN'])
+    await view.findByText('Books')
+    expect(view.getByRole('button', { name: 'New Category' })).toBeTruthy()
+    await fireEvent.click(view.getByRole('button', { name: 'Actions for Books' }))
+    await fireEvent.click(await screen.findByText('Delete'))
+    await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await screen.findByText('Category has products')
+    expect(view.getByRole('link', { name: 'Books' })).toBeTruthy()
+    expect(deletes).toBe(1)
+  })
+})
