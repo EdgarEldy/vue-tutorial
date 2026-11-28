@@ -37,8 +37,8 @@ const headers = [
   <div class="pa-6">
     <v-btn :to="{ name: 'customers' }" variant="text" prepend-icon="mdi-arrow-left" class="mb-4">Customers</v-btn>
     <EmptyState v-if="notFound" title="Customer not found" description="This customer no longer exists." />
-    <LoadingSpinner v-else-if="customer.isPending.value || orders.isPending.value" label="Loading customer orders" />
     <ErrorBanner v-else-if="customer.isError.value || orders.isError.value" message="Unable to load customer orders." @retry="customer.refetch(); orders.refetch()" />
+    <LoadingSpinner v-else-if="customer.isPending.value || orders.isPending.value" label="Loading customer orders" />
     <template v-else-if="customer.data.value">
       <v-card rounded="lg" class="mb-6">
         <v-card-title>{{ customer.data.value.first_name }} {{ customer.data.value.last_name }}</v-card-title>
