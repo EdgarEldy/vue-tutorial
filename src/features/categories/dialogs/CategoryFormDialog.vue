@@ -29,8 +29,7 @@ const update = useUpdateCategory()
 const categoryId = computed(() => props.modelValue ? props.category?.id ?? null : null)
 const { refetch } = useCategory(categoryId)
 const pending = computed(() => validating.value || reloading.value || create.isPending.value || update.isPending.value)
-// Vuetify owns runtime validation; Zod above supplies the form's inferred type.
-const rules = [(value: string) => (typeof value === 'string' && value.trim().length >= 2) || 'Enter at least 2 characters']
+const rules = [(value: string) => schema.shape.category_name.safeParse(value).success || 'Enter at least 2 characters']
 let generation = 0
 
 // Each opening owns its draft; late responses cannot overwrite a later opening.
