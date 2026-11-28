@@ -5,6 +5,7 @@ import { rbacRoutes } from '@/features/rbac/rbac.routes'
 import { categoryRoutes } from '@/features/categories/categories.routes'
 import { productRoutes } from '@/features/products/products.routes'
 import { customerRoutes } from '@/features/customers/customers.routes'
+import { orderRoutes } from '@/features/orders/orders.routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -25,11 +26,7 @@ const routes: RouteRecordRaw[] = [
       ...categoryRoutes,
       ...productRoutes,
       ...customerRoutes,
-      {
-        path: 'orders',
-        name: 'orders',
-        component: () => import('@/components/layout/NotFound.vue'),
-      },
+      ...orderRoutes,
       ...rbacRoutes,
     ],
   },

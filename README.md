@@ -665,16 +665,18 @@ Depends on `feature/products` and `feature/customers`.
 
 ### Tasks
 
-- [ ] `src/features/orders/types.ts` -- `OrderRequest`, `OrderStatusUpdateRequest`, `OrderResponse`, `OrderItemResponse`, `OrderCustomerResponse`, `CartItemRequest`, `CartItemUpdateRequest`, `CartItemResponse`, `CartResponse`
-- [ ] `src/features/orders/service.ts` -- `getAll`, `getById`, `checkout` (POST with no body), `update`, `delete`, `updateStatus`, `addToCart`, `clearCart`
-- [ ] `src/features/orders/composables/useOrders.ts`
-- [ ] `src/features/orders/composables/useOrderMutations.ts`
-- [ ] `src/features/orders/views/OrdersView.vue` -- flat paginated `v-data-table-server`; status `v-chip`; "View details" navigates to order detail
-- [ ] `src/features/orders/views/OrderDetailView.vue` -- order_number heading, status `v-chip` (PENDING=amber / CONFIRMED=green / CANCELLED=red), customer `v-card` with link to customer orders, items `v-table`, total_amount
-- [ ] `src/features/orders/dialogs/OrderFormDialog.vue` -- create: `v-select` product + quantity, POST to cart, preview cart total, POST checkout, display server `total_amount`; edit: direct PUT
-- [ ] `src/features/orders/dialogs/OrderStatusDialog.vue` -- `v-select` (PENDING / CONFIRMED / CANCELLED); `PATCH /orders/{id}/status`; ADMIN only
-- [ ] `src/features/orders/orders.routes.ts`
-- [ ] Tests: `service.ts` checkout sends no body, `addToCart`, form validation, status update, `total_amount` from server
+- [x] `src/features/orders/types.ts` -- `OrderRequest`, `OrderStatusUpdateRequest`, `OrderResponse`, `OrderItemResponse`, `OrderCustomerResponse`, `CartItemRequest`, `CartItemUpdateRequest`, `CartItemResponse`, `CartResponse`
+- [x] `src/features/orders/cart.service.ts` -- `getCart`, `addItem`, `updateItem`, `removeItem`, `clearCart`
+- [x] `src/features/orders/service.ts` -- `getOrders`, `getOrder`, `checkout` (POST with no body), `updateOrder`, `deleteOrder`, `updateStatus`
+- [x] `src/features/orders/composables/useCart.ts` -- current session's cart
+- [x] `src/features/orders/composables/useOrders.ts`
+- [x] `src/features/orders/composables/useOrderMutations.ts`
+- [x] `src/features/orders/views/OrdersView.vue` -- flat paginated `v-data-table-server`; status `v-chip`; "View details" navigates to order detail
+- [x] `src/features/orders/views/OrderDetailView.vue` -- order_number heading, status `v-chip` (PENDING=amber / CONFIRMED=green / CANCELLED=red), customer `v-card` with link to customer orders, items `v-table`, total_amount
+- [x] `src/features/orders/dialogs/OrderFormDialog.vue` -- create: `v-select` product + quantity, POST to cart, preview cart total, POST checkout, display server `total_amount`; edit: direct PUT
+- [x] `src/features/orders/dialogs/OrderStatusDialog.vue` -- `v-select` (PENDING / CONFIRMED / CANCELLED); `PATCH /orders/{id}/status`; ADMIN only
+- [x] `src/features/orders/orders.routes.ts`
+- [x] Tests: `service.ts` checkout sends no body, `addToCart`, form validation, status update, `total_amount` from server
 
 ## Order of work
 

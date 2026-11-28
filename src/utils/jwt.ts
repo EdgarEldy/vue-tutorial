@@ -51,7 +51,8 @@ export function decodeJwt(token: string): JwtClaims | null {
     if (roleNames.length !== roles.length || permissionNames.length !== permissions.length) return null
 
     if (typeof parsed.exp !== 'number') return null
-    if (typeof parsed.sub !== 'string' || typeof parsed.jti !== 'string') return null
+    // Session-scoped caches and mutations require a real token identifier.
+    if (typeof parsed.sub !== 'string' || typeof parsed.jti !== 'string' || !parsed.jti.trim()) return null
 
     return {
       sub: parsed.sub,
