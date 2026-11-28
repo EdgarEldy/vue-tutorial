@@ -89,11 +89,12 @@ async function remove(): Promise<void> {
   if (!order || !deleteOpen.value || !auth.isAuthenticated || !isAdmin.value || deletion.isPending.value || reloading.value) return
   const opening = generation
   const token = auth.token
+  if (!token) return
   const last = data.value?.content.length === 1
   message.value = ''
   errorKind.value = null
   try {
-    await deletion.mutateAsync(order.id)
+    await deletion.mutateAsync({ id: order.id, token })
     if (opening !== generation || token !== auth.token) return
     deleteOpen.value = false
     if (last && page.value > 1) page.value--
