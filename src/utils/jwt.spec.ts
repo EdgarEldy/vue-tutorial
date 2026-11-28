@@ -41,6 +41,10 @@ describe('decodeJwt', () => {
     expect(decodeJwt(createToken({ jti: 'session', exp: 2_000_000_000 }))).toBeNull()
   })
 
+  it.each(['', '   '])('rejects a blank session identifier %j', (jti) => {
+    expect(decodeJwt(createToken({ sub: 'alex', jti, exp: 2_000_000_000 }))).toBeNull()
+  })
+
   it('returns null when the payload is malformed', () => {
     expect(decodeJwt('header.%%%not-json.signature')).toBeNull()
     expect(decodeJwt('not-a-compact-token')).toBeNull()
