@@ -13,7 +13,7 @@ import type { OrderResponse } from '@/features/orders/types'
 
 vi.mock('@/features/orders/service', () => ({ checkout: vi.fn() }))
 const token = (jti: string, roles: string[] = []) => `x.${btoa(JSON.stringify({ sub: 'user', jti, roles, permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
-const order = { id: 7, order_number: 'ORD-7', status: 'PENDING', customer: { id: 2 }, product: { id: 3 }, quantity: 1, total_amount: 17, items: [] } as OrderResponse
+const order: OrderResponse = { id: 7, order_number: 'ORD-7', status: 'PENDING', customer: { id: 2, first_name: 'Ada', last_name: 'Lovelace', telephone: '123', email: 'a@example.test', address: 'London' }, product: { id: 3, product_name: 'Book', unit_price: 10, description: '', category_id: 1, category_name: 'Books', active: true, images: [] }, quantity: 1, total_amount: 17, items: [] }
 let pinia: ReturnType<typeof createPinia>
 beforeEach(() => {
   localStorage.clear()
