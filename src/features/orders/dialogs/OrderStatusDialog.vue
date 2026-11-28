@@ -48,7 +48,8 @@ async function submit(): Promise<void> {
   if (pending.value || !props.modelValue || !props.order || !auth.isAuthenticated || !isAdmin.value) return
   const opening = generation
   const token = auth.token
-  if (!token) return
+  const sessionId = auth.claims?.jti
+  if (!token || !sessionId) return
   const id = props.order.id
   busy.value = true
   message.value = ''
@@ -59,7 +60,7 @@ async function submit(): Promise<void> {
     if (opening !== generation || token !== auth.token || !isAdmin.value || !result?.valid) return
     const parsed = schema.safeParse({ status: status.value })
     if (!parsed.success) return
-    await update.mutateAsync({ id, request: parsed.data, token })
+    await update.mutateAsync({ id, request: parsed.data, sessionId })
     if (opening === generation && token === auth.token) emit('update:modelValue', false)
   } catch (error) {
     if (opening !== generation || token !== auth.token) return
