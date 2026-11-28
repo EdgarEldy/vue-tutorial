@@ -80,6 +80,15 @@ describe('orders list', () => {
     await waitFor(() => expect(pages).toContain('1'))
     expect(pages[0]).toBe('0')
   })
+  it('renders and searches orders without an embedded customer', async () => {
+    server.use(http.get('*/api/v1/orders', () => HttpResponse.json(envelope(page([order, { ...order, id: 8, order_number: 'ORD-8', customer: null, product: null }])))))
+    await mount()
+    await screen.findByRole('link', { name: 'ORD-8' })
+    expect(screen.getByText('Customer unavailable')).toBeTruthy()
+    await fireEvent.update(screen.getByLabelText('Search this page'), 'ORD-8')
+    expect(screen.queryByRole('link', { name: 'ORD-7' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'ORD-8' })).toBeTruthy()
+  })
   it('offers creation to administrators', async () => {
     useAuthStore().setToken(token(['ADMIN']))
     server.use(http.get('*/api/v1/orders', () => HttpResponse.json(envelope(page([])))))
