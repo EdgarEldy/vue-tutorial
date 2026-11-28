@@ -12,7 +12,11 @@ import type { CategoryResponse } from '../types'
 
 /** A null category selects creation; an existing category selects editing. */
 const props = defineProps<{ modelValue: boolean; category: CategoryResponse | null }>()
-const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  /** Allows the parent to display a message after this dialog closes. */
+  'not-found': []
+}>()
 const auth = useAuthStore()
 const isAdmin = useHasRole('ADMIN')
 const schema = z.object({ category_name: z.string().trim().min(2) })
@@ -70,6 +74,11 @@ async function submit(): Promise<void> {
     if (opening !== generation || auth.token !== token) return
     if (error instanceof AppError) {
       if (error.kind === 'FORBIDDEN' || error.kind === 'UNAUTHENTICATED') return
+      if (error.kind === 'NOT_FOUND' && props.category) {
+        emit('not-found')
+        emit('update:modelValue', false)
+        return
+      }
       fieldErrors.value = error.fieldErrors ?? {}
       errorKind.value = error.kind
       message.value = error.kind === 'NOT_FOUND' ? 'This category no longer exists.'
@@ -102,8 +111,8 @@ async function reload(): Promise<void> {
       errorKind.value = null
       form.value?.resetValidation()
     } else if (result.error instanceof AppError && result.error.kind === 'NOT_FOUND') {
-      message.value = 'This category no longer exists.'
-      errorKind.value = 'NOT_FOUND'
+      emit('not-found')
+      emit('update:modelValue', false)
     } else {
       message.value = 'Unable to reload the category. Please try again.'
       errorKind.value = 'CONFLICT'
@@ -128,7 +137,8 @@ async function reload(): Promise<void> {
           <v-btn v-if="errorKind === 'SERVER' || errorKind === 'NETWORK'" variant="text" :disabled="pending" @click="submit">Retry</v-btn>
         </v-alert>
         <v-form id="category-form" ref="form" @submit.prevent="submit">
-          <v-text-field v-model="values.category_name" label="Name" placeholder="e.g. Electronics" variant="outlined" class="full-width" :rules="rules" :error-messages="fieldErrors.category_name" @update:model-value="fieldErrors = {}" />
+          <!-- Freeze the draft until validation, submission or reload has settled. -->
+          <v-text-field v-model="values.category_name" label="Name" placeholder="e.g. Electronics" variant="outlined" class="full-width" :disabled="pending" :rules="rules" :error-messages="fieldErrors.category_name" @update:model-value="fieldErrors = {}" />
         </v-form>
       </v-card-text>
       <v-card-actions class="px-6 pb-6">
