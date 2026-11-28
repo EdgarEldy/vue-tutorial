@@ -15,7 +15,7 @@ const envelope = (data: unknown) => ({ success: true, message: 'OK', data, times
 const server = setupServer()
 const token = `x.${btoa(JSON.stringify({ sub: 'admin', jti: '1', roles: ['ADMIN'], permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 beforeEach(() => {
