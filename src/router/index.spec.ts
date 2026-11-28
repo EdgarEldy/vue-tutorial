@@ -31,6 +31,16 @@ describe('catalog and protected routes', () => {
     expect(router.currentRoute.value.path).toBe(path)
   })
 
+  it('resolves a public product detail inside the shell and preserves its parameters', async () => {
+    await router.push('/products/42?from=search')
+
+    expect(router.currentRoute.value.name).toBe('product-detail')
+    expect(router.currentRoute.value.params.id).toBe('42')
+    expect(router.currentRoute.value.query.from).toBe('search')
+    expect(router.currentRoute.value.meta.requiresAuth).toBe(false)
+    expect(router.currentRoute.value.matched).toHaveLength(2)
+  })
+
   it.each(['/customers?search=alice', '/orders', '/admin/users'])(
     'redirects anonymous users from %s while preserving the destination',
     async (path) => {
