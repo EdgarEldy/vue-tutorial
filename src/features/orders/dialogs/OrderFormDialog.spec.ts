@@ -155,6 +155,30 @@ describe('order form API flow', () => {
     expect(pages).toEqual([0, 1, 0, 1])
   })
 
+  it('does not continue customer pagination with a replacement session', async () => {
+    const original = useAuthStore().token
+    const requests: { authorization: string | null; page: number }[] = []
+    let release = () => {}
+    const blocked = new Promise<void>((resolve) => { release = resolve })
+    server.use(http.get('*/api/v1/customers', async ({ request }) => {
+      const authorization = request.headers.get('authorization')
+      const index = Number(new URL(request.url).searchParams.get('page'))
+      requests.push({ authorization, page: index })
+      if (authorization === `Bearer ${original}` && index === 0) await blocked
+      return HttpResponse.json(envelope({ ...page(customer), page: index, totalPages: 2, totalElements: 2 }))
+    }))
+    try {
+      mount(order)
+      await waitFor(() => expect(requests).toContainEqual({ authorization: `Bearer ${original}`, page: 0 }))
+      useAuthStore().setToken(token(['ADMIN'], 'two'))
+      release()
+      await waitFor(() => expect(client.getQueryState(['customers', 'one', 'order-form-options'])?.status).toBe('error'))
+      await waitFor(() => expect((screen.getByLabelText('Customer') as HTMLInputElement).disabled).toBe(false))
+      expect(requests).not.toContainEqual({ authorization: `Bearer ${original}`, page: 1 })
+      expect(requests).toContainEqual({ authorization: `Bearer ${useAuthStore().token}`, page: 1 })
+    } finally { release() }
+  })
+
   it.each(['0', '-1', '1.5'])('rejects invalid quantity %s without sending an update', async (quantity) => {
     let calls = 0
     server.use(http.put('*/api/v1/orders/7', () => { calls++; return HttpResponse.json(envelope(order)) }))
