@@ -598,7 +598,7 @@ Depends on `feature/core-architecture`.
 - [x] `src/features/categories/views/CategoryDetailView.vue` -- detail card + products table
 - [x] `src/features/categories/dialogs/CategoryFormDialog.vue`
 - [x] `src/features/categories/categories.routes.ts`
-- [ ] Tests: list states, dialog validation and error display, delete 422 path
+- [x] Tests: list states, dialog validation and error display, delete 422 path
 
 ## feature/products
 
