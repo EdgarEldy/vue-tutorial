@@ -1,0 +1,124 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { createVuetify } from 'vuetify'
+import * as components from 'vuetify/components'
+import * as directives from 'vuetify/directives'
+import { useAuthStore } from '@/stores/auth'
+import OrderFormDialog from './OrderFormDialog.vue'
+
+const product = { id: 3, product_name: 'Book', unit_price: 10, description: '', category_id: 1, category_name: 'Books', active: true, images: [] }
+const customer = { id: 2, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.test', telephone: '123', address: 'London' }
+const order = { id: 7, order_number: 'ORD-7', status: 'PENDING' as const, customer, product, quantity: 2, total_amount: 37, items: [] }
+const emptyCart = { id: 1, items: [], total: 0 }
+const fullCart = { id: 1, items: [{ id: 9, product_id: 3, product_name: 'Book', unit_price: 10, quantity: 2, subtotal: 20 }], total: 20 }
+const page = (item: unknown) => ({ content: [item], page: 0, size: 1000, totalElements: 1, totalPages: 1 })
+const envelope = (data: unknown) => ({ success: true, message: 'OK', data, timestamp: '2026-01-01T00:00:00Z' })
+const token = (roles: string[]) => `x.${btoa(JSON.stringify({ sub: 'user', jti: 'one', roles, permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }))}.x`
+const server = setupServer()
+let client: QueryClient
+let pinia: ReturnType<typeof createPinia>
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterAll(() => server.close())
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal('visualViewport', undefined)
+  localStorage.clear()
+  sessionStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  useAuthStore().setToken(token(['ADMIN']))
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  server.use(
+    http.get('*/api/v1/products', ({ request }) => {
+      expect(new URL(request.url).searchParams.get('size')).toBe('1000')
+      return HttpResponse.json(envelope(page(product)))
+    }),
+    http.get('*/api/v1/customers', ({ request }) => {
+      expect(new URL(request.url).searchParams.get('size')).toBe('1000')
+      return HttpResponse.json(envelope(page(customer)))
+    }),
+    http.get('*/api/v1/orders/7', () => HttpResponse.json(envelope(order))),
+    http.get('*/api/v1/cart', () => HttpResponse.json(envelope(emptyCart))),
+  )
+})
+afterEach(() => { cleanup(); client.clear(); useAuthStore().clearToken(); server.resetHandlers(); vi.unstubAllGlobals() })
+function mount(existing: typeof order | null = null) {
+  return render(OrderFormDialog, { props: { modelValue: true, order: existing }, global: {
+    plugins: [pinia, createVuetify({ components, directives }), [VueQueryPlugin, { queryClient: client }]],
+  } })
+}
+
+describe('order form API flow', () => {
+  it('adds to cart before bodyless checkout and displays the authoritative server total', async () => {
+    const calls: unknown[] = []
+    let current = emptyCart
+    server.use(
+      http.get('*/api/v1/cart', () => HttpResponse.json(envelope(current))),
+      http.post('*/api/v1/cart/items', async ({ request }) => {
+        calls.push(['add', await request.json()])
+        current = fullCart
+        return HttpResponse.json(envelope(fullCart))
+      }),
+      http.post('*/api/v1/orders', async ({ request }) => {
+        calls.push(['checkout', await request.text()])
+        return HttpResponse.json(envelope(order))
+      }),
+    )
+    mount()
+    await screen.findByText('Your cart is empty.')
+    await waitFor(() => expect((screen.getByLabelText('Product') as HTMLInputElement).disabled).toBe(false))
+    await fireEvent.mouseDown(screen.getAllByRole('combobox')[0]!)
+    await fireEvent.click(await screen.findByText('Book'))
+    await fireEvent.update(screen.getByLabelText('Quantity'), '2')
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to cart' }))
+    await screen.findByText('Estimated total: $20.00')
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Checkout' }) as HTMLButtonElement).disabled).toBe(false))
+    await fireEvent.click(screen.getByRole('button', { name: 'Checkout' }))
+    await screen.findByText('Order ORD-7 saved. Total: $37.00')
+    expect(calls).toEqual([['add', { product_id: 3, quantity: 2 }], ['checkout', '']])
+  })
+
+  it('edits prefilled data directly without accessing the cart', async () => {
+    const calls: unknown[] = []
+    server.use(
+      http.get('*/api/v1/cart', () => { calls.push('cart'); return HttpResponse.json(envelope(emptyCart)) }),
+      http.put('*/api/v1/orders/7', async ({ request }) => { calls.push(await request.json()); return HttpResponse.json(envelope(order)) }),
+    )
+    mount(order)
+    await waitFor(() => expect((screen.getByLabelText('Product') as HTMLInputElement).disabled).toBe(false))
+    expect((screen.getByLabelText('Quantity') as HTMLInputElement).value).toBe('2')
+    await waitFor(() => expect((screen.getByLabelText('Customer') as HTMLInputElement).disabled).toBe(false))
+    await fireEvent.update(screen.getByLabelText('Quantity'), '4')
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText('Order ORD-7 saved. Total: $37.00')
+    expect(calls).toEqual([{ customer_id: 2, product_id: 3, quantity: 4 }])
+  })
+
+  it.each(['0', '-1', '1.5'])('rejects invalid quantity %s without sending an update', async (quantity) => {
+    let calls = 0
+    server.use(http.put('*/api/v1/orders/7', () => { calls++; return HttpResponse.json(envelope(order)) }))
+    mount(order)
+    await waitFor(() => expect((screen.getByLabelText('Product') as HTMLInputElement).disabled).toBe(false))
+    await fireEvent.update(screen.getByLabelText('Quantity'), quantity)
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText('Enter a positive whole number')
+    expect(calls).toBe(0)
+  })
+
+  it.each([
+    [400, { detail: 'Invalid', fieldErrors: { quantity: 'Quantity rejected' } }, 'Quantity rejected'],
+    [422, { detail: 'Cannot update order' }, 'Cannot update order'],
+  ])('keeps the edit dialog open on %s and shows backend feedback', async (status, body, text) => {
+    server.use(http.put('*/api/v1/orders/7', () => HttpResponse.json(body, { status })))
+    const view = mount(order)
+    await waitFor(() => expect((screen.getByLabelText('Product') as HTMLInputElement).disabled).toBe(false))
+    await waitFor(() => expect((screen.getByLabelText('Customer') as HTMLInputElement).disabled).toBe(false))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText(text)
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+})
