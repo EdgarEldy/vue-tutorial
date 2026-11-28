@@ -8,6 +8,7 @@ import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import { useAuthStore } from '@/stores/auth'
+import type { CartResponse } from '../types'
 import OrderFormDialog from './OrderFormDialog.vue'
 
 const product = { id: 3, product_name: 'Book', unit_price: 10, description: '', category_id: 1, category_name: 'Books', active: true, images: [] }
@@ -55,7 +56,7 @@ function mount(existing: typeof order | null = null) {
 describe('order form API flow', () => {
   it('adds to cart before bodyless checkout and displays the authoritative server total', async () => {
     const calls: unknown[] = []
-    let current = emptyCart
+    let current: CartResponse = emptyCart
     server.use(
       http.get('*/api/v1/cart', () => HttpResponse.json(envelope(current))),
       http.post('*/api/v1/cart/items', async ({ request }) => {
