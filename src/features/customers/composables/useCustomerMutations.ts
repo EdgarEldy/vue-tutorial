@@ -15,6 +15,7 @@ export interface CustomerUpdateVariables {
 export function useCreateCustomer(): UseMutationReturnType<CustomerResponse, Error, CustomerRequest, unknown> {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: ['customers'],
     mutationFn: service.create,
     onSuccess: () => client.invalidateQueries({ queryKey: ['customers'] }),
   })
@@ -27,6 +28,7 @@ export function useCreateCustomer(): UseMutationReturnType<CustomerResponse, Err
 export function useUpdateCustomer(): UseMutationReturnType<CustomerResponse, Error, CustomerUpdateVariables, unknown> {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: ['customers'],
     mutationFn: ({ id, request }: CustomerUpdateVariables) => service.update(id, request),
     onSuccess: () => client.invalidateQueries({ queryKey: ['customers'] }),
   })
@@ -39,6 +41,7 @@ export function useUpdateCustomer(): UseMutationReturnType<CustomerResponse, Err
 export function useDeleteCustomer(): UseMutationReturnType<void, Error, number, unknown> {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: ['customers'],
     mutationFn: service.delete,
     onSuccess: () => client.invalidateQueries({ queryKey: ['customers'] }),
   })
