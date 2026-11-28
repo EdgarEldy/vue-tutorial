@@ -19,10 +19,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear() })
 
 function mountHook<T>(hook: () => T): T {
-  let result!: T
+  let result: T | undefined
   render(defineComponent({ setup() { result = hook(); return () => null } }), {
     global: { plugins: [[VueQueryPlugin, { queryClient: client }]] },
   })
+  if (result === undefined) throw new Error('Composable was not mounted')
   return result
 }
 
