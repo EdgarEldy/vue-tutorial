@@ -40,7 +40,7 @@ async function mount() {
   await router.isReady()
   return render(OrdersView, { global: {
     plugins: [pinia, router, createVuetify({ components, directives }), [VueQueryPlugin, { queryClient: client }]],
-    stubs: { OrderFormDialog: true, OrderStatusDialog: true, ConfirmDialog: true },
+    stubs: { OrderFormDialog: true, OrderStatusDialog: true },
   } })
 }
 describe('orders list', () => {
@@ -95,6 +95,31 @@ describe('orders list', () => {
     await mount()
     await screen.findByText('No orders found')
     expect(screen.getByRole('button', { name: 'New Order' })).toBeTruthy()
+  })
+  it('returns to the previous page after deleting the final row', async () => {
+    useAuthStore().setToken(token(['ADMIN']))
+    let deleted = false
+    const requested: number[] = []
+    const firstPage = Array.from({ length: 10 }, (_, index) => ({ ...order, id: index + 10, order_number: `ORD-${index + 10}` }))
+    server.use(
+      http.get('*/api/v1/orders', ({ request }) => {
+        const index = Number(new URL(request.url).searchParams.get('page'))
+        requested.push(index)
+        const content = index === 0 ? firstPage : deleted ? [] : [order]
+        return HttpResponse.json(envelope({ ...page(content, deleted ? 10 : 11), page: index }))
+      }),
+      http.delete('*/api/v1/orders/7', () => { deleted = true; return new HttpResponse(null, { status: 204 }) }),
+    )
+    await mount()
+    await screen.findByRole('link', { name: 'ORD-10' })
+    await fireEvent.click(screen.getByRole('button', { name: /next page/i }))
+    await screen.findByRole('link', { name: 'ORD-7' })
+    await fireEvent.click(screen.getByRole('button', { name: 'Actions for ORD-7' }))
+    await fireEvent.click(await screen.findByText('Delete'))
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(requested[requested.length - 1]).toBe(0))
+    await screen.findByRole('link', { name: 'ORD-10' })
+    expect(deleted).toBe(true)
   })
   it.each([
     [['ADMIN'], true],
