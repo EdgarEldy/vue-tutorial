@@ -49,8 +49,8 @@ let generation = 0
  * @returns Nothing; the draft is replaced.
  */
 function setDraft(order: OrderResponse | null): void {
-  values.customer_id = order?.customer.id ?? null
-  values.product_id = order?.product.id ?? null
+  values.customer_id = order?.customer?.id ?? null
+  values.product_id = order?.product?.id ?? null
   values.quantity = order ? String(order.quantity) : '1'
 }
 
