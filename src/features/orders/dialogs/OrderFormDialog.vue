@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
 import type { VForm } from 'vuetify/components'
 import { z } from 'zod'
 import { roleDirective as vRole } from '@/directives/role'
 import { useHasRole } from '@/composables/useHasRole'
 import { useAuthStore } from '@/stores/auth'
-import { AppError } from '@/types/api'
-import { useCustomers } from '@/features/customers/composables/useCustomers'
-import { useProducts } from '@/features/products/composables/useProducts'
+import { AppError, type PageResponse } from '@/types/api'
+import * as customersService from '@/features/customers/service'
+import * as productsService from '@/features/products/service'
 import { useCart } from '../composables/useCart'
 import { useOrder } from '../composables/useOrders'
 import { useCartMutations, useCheckout, useUpdateOrder } from '../composables/useOrderMutations'
@@ -22,8 +23,45 @@ const schema = z.object({ customer_id: z.number().int().positive(), product_id: 
 type FormValues = z.infer<typeof schema>
 const values = reactive<{ customer_id: FormValues['customer_id'] | null; product_id: FormValues['product_id'] | null; quantity: string }>({ customer_id: null, product_id: null, quantity: '1' })
 const form = ref<VForm>()
-const products = useProducts(computed(() => ({ page: 0, size: 1000 })))
-const customers = useCustomers(computed(() => ({ page: 0, size: 1000 })))
+/**
+ * Collects every server page before exposing complete selector options.
+ * @param getPage - Existing resource service called with a zero-based page.
+ * @returns All items, or rejects if any page fails.
+ */
+async function loadOptions<T>(getPage: (page: number) => Promise<PageResponse<T>>): Promise<T[]> {
+  const items: T[] = []
+  let page = 0
+  let totalPages: number
+  do {
+    const result = await getPage(page)
+    items.push(...result.content)
+    totalPages = result.totalPages
+    page++
+  } while (page < totalPages)
+  return items
+}
+
+// Each query resolves only after every page succeeds; retry restarts the complete load.
+const products = useQuery({
+  queryKey: ['products', 'order-form-options'],
+  enabled: computed(() => props.modelValue),
+  queryFn: () => loadOptions((page) => productsService.getAll({ page, size: 1000 })),
+})
+const customers = useQuery({
+  queryKey: computed(() => ['customers', auth.claims?.jti ?? null, 'order-form-options'] as const),
+  enabled: computed(() => props.modelValue && !!props.order && auth.isAuthenticated),
+  queryFn: ({ queryKey }) => {
+    const sessionId = queryKey[1]
+    const token = auth.token
+    return loadOptions((page) => {
+      // Do not dispatch later pages with credentials from a replacement session.
+      if (!token || !auth.isAuthenticated || auth.token !== token || auth.claims?.jti !== sessionId) {
+        throw new Error('Session changed before loading customer options')
+      }
+      return customersService.getAll({ page, size: 1000 })
+    })
+  },
+})
 // The edit endpoint is independent of the cart, so the cart query is disabled there.
 const cart = useCart(computed(() => props.modelValue && !props.order))
 const orderId = computed(() => props.modelValue ? props.order?.id ?? null : null)
@@ -89,7 +127,9 @@ function showError(error: unknown): void {
  * @returns A promise that settles after validation and the server request.
  */
 async function submit(): Promise<void> {
-  if (pending.value || !props.modelValue || !auth.isAuthenticated || !isAdmin.value || saved.value) return
+  if (pending.value || !props.modelValue || !auth.isAuthenticated || !isAdmin.value || saved.value ||
+      products.isFetching.value || products.isError.value || !products.data.value ||
+      (props.order && (customers.isFetching.value || customers.isError.value || !customers.data.value))) return
   const opening = generation
   const token = auth.token
   const sessionId = auth.claims?.jti
@@ -210,10 +250,10 @@ async function reload(): Promise<void> {
           <v-alert v-if="products.isError.value" type="error" variant="tonal" class="mb-4">Unable to load products. <v-btn variant="text" @click="products.refetch()">Retry</v-btn></v-alert>
           <v-alert v-if="order && customers.isError.value" type="error" variant="tonal" class="mb-4">Unable to load customers. <v-btn variant="text" @click="customers.refetch()">Retry</v-btn></v-alert>
           <v-form ref="form" @submit.prevent="submit">
-            <v-select v-if="order" v-model="values.customer_id" label="Customer" variant="outlined" class="full-width" :items="customers.data.value?.content ?? []" :item-title="(item) => `${item.first_name} ${item.last_name}`" item-value="id" :rules="selectRules" :error-messages="fieldErrors.customer_id" :disabled="pending || customers.isFetching.value || customers.isError.value" />
-            <v-select v-model="values.product_id" label="Product" variant="outlined" class="full-width" :items="products.data.value?.content ?? []" item-title="product_name" item-value="id" :rules="selectRules" :error-messages="fieldErrors.product_id" :disabled="pending || products.isFetching.value || products.isError.value" />
+            <v-select v-if="order" v-model="values.customer_id" label="Customer" variant="outlined" class="full-width" :items="customers.data.value ?? []" :item-title="(item) => `${item.first_name} ${item.last_name}`" item-value="id" :rules="selectRules" :error-messages="fieldErrors.customer_id" :disabled="pending || customers.isFetching.value || customers.isError.value || !customers.data.value" />
+            <v-select v-model="values.product_id" label="Product" variant="outlined" class="full-width" :items="products.data.value ?? []" item-title="product_name" item-value="id" :rules="selectRules" :error-messages="fieldErrors.product_id" :disabled="pending || products.isFetching.value || products.isError.value || !products.data.value" />
             <v-text-field v-model="values.quantity" label="Quantity" type="number" min="1" step="1" variant="outlined" class="full-width" :rules="quantityRules" :error-messages="fieldErrors.quantity" :disabled="pending" />
-            <v-btn v-role="'ADMIN'" type="submit" color="primary" :loading="pending">{{ order ? 'Save changes' : 'Add to cart' }}</v-btn>
+            <v-btn v-role="'ADMIN'" type="submit" color="primary" :loading="pending" :disabled="products.isFetching.value || products.isError.value || !products.data.value || (!!order && (customers.isFetching.value || customers.isError.value || !customers.data.value))">{{ order ? 'Save changes' : 'Add to cart' }}</v-btn>
           </v-form>
           <template v-if="!order">
             <v-progress-circular v-if="cart.isPending.value" indeterminate color="primary" class="mt-4" aria-label="Loading cart" />
